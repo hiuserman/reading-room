@@ -61,9 +61,14 @@ func main() {
 
 		shelvesTable := os.Getenv("SHELVES_TABLE_NAME")
 		membersTable := os.Getenv("MEMBERS_TABLE_NAME")
+		booksTable := os.Getenv("BOOKS_TABLE_NAME")
 
 		if shelvesTable == "" || membersTable == "" {
 			log.Fatal("本棚のテーブル名が設定されていません")
+		}
+
+		if booksTable == "" {
+			log.Fatal("BOOKS_TABLE_NAME is not set")
 		}
 
 		// 公開鍵のキャッシュサーバ全体で共有
@@ -83,7 +88,8 @@ func main() {
 
 		userHandler := user.NewHandler(db, tableName)
 		shelfService := shelf.NewService(db, shelvesTable, membersTable, tableName)
-		shelfHandler := shelf.NewHandler(shelfService)
+		shelfHandler := shelf.NewHandler(shelfService, booksTable)
+		bookHandler := book.NewProtectedHandler(db, booksTable, shelvesTable, membersTable, shelfService)
 
 		// このグループのルートは必ず認証を通る
 		protected := api.Group("")
@@ -92,6 +98,12 @@ func main() {
 		protected.GET("/me", userHandler.GetMe)
 		protected.POST("/me", userHandler.CreateMe)
 		protected.POST("/shelves", shelfHandler.CreateShelf)
+		protected.GET("/shelves/:shelfId", shelfHandler.GetShelf)
+		protected.DELETE("/shelves/:shelfId", shelfHandler.DeleteShelf)
+		protected.GET("/shelves", shelfHandler.ListShelves)
+		protected.POST("/shelves/:shelfId/books", bookHandler.CreateShelfBook)
+		protected.GET("/shelves/:shelfId/books", bookHandler.ListBooks)
+		protected.DELETE("/shelves/:shelfId/books/:bookId", bookHandler.DeleteBook)
 	}
 
 	log.Println("Ginサーバーをポート8080で起動します")

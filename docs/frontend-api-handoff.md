@@ -1,8 +1,8 @@
 # 完成形フロントからGoへの接続契約
 
-2026-11-24。フロントを先に完成形へ整えるための引き継ぎです。**本棚・本・投稿の以下の契約は提案であり、実装済みAPIではありません。Go・DB・AWSリソースはこの変更で追加していません。**
+2026-11-28時点のフロントとGoの接続契約です。
 
-実APIクライアントは `frontend/lib/reading-api.ts`。既存の `/api/me` 以外は、ビルド時の `NEXT_PUBLIC_READING_API_ENABLED=true` がないと通信しません。通常は未設定（無効）のまま配信してください。画面が完成しても、保存や参加ができたことにはしません。
+実APIクライアントは `frontend/lib/reading-api.ts` です。プロフィールは常時接続します。ビルド時に `NEXT_PUBLIC_SHELVES_API_ENABLED=true` で本棚一覧・作成・詳細、`NEXT_PUBLIC_BOOKS_API_ENABLED=true` で本棚と本の登録・一覧を有効にできます。招待・読書記録は `NEXT_PUBLIC_READING_API_ENABLED=true` で全機能とあわせて有効になります。
 
 ## 既存API
 
@@ -10,8 +10,22 @@
 | --- | --- | --- |
 | GET /api/me | Bearerアクセストークン | 200 `{user_id, display_name, created_at}` |
 | POST /api/me | `{display_name}` | 201 同上 |
+| GET /api/shelves | limit=30, cursor | 200 Page&lt;Shelf&gt;（参加棚のみ） |
+| POST /api/shelves | `{name}` | 201 ShelfDetail。棚と作成者の参加を同時保存 |
+| GET /api/shelves/{shelfId} | 棚への参加が必要 | 200 ShelfDetail |
+| GET /api/shelves/{shelfId}/books | limit=30, cursor | 200 Page&lt;Book&gt; |
+| POST /api/shelves/{shelfId}/books | `{title, authors: []}` | 201 Book |
 
 Usersは実装済みのsnake_caseを維持します。フロントはこの応答を画面の本人情報へ変換します。GETの404は、現在のGoが返す `{ "error": "プロフィールが未登録です" }` のときだけ初回登録へ進めます。API Gatewayの404と混同しません。POSTの409は再取得を案内します。
+
+## 削除API
+
+| API | 実行できる人 | 正常レスポンス |
+| --- | --- | --- |
+| DELETE /api/shelves/{shelfId}/books/{bookId} | 参加中のオーナーまたは本の登録者 | 204、本文なし |
+| DELETE /api/shelves/{shelfId} | 参加中のオーナー。本が残っている棚は409 | 204、本文なし |
+
+先にLambdaとAPI Gatewayを更新します。CloudFrontの配信元からDELETEとAuthorizationをプリフライトで許可でき、認証済みの検証用本棚で動作を確認できたら、フロントを `NEXT_PUBLIC_DELETE_API_ENABLED=true` でビルドして配信します。
 
 ## 未実装APIの目標
 
@@ -19,17 +33,12 @@ Usersは実装済みのsnake_caseを維持します。フロントはこの応�
 
 | API | 入力・取得条件 | 応答 |
 | --- | --- | --- |
-| GET /api/shelves | limit=30, cursor | Page&lt;Shelf&gt;（参加棚のみ） |
-| POST /api/shelves | `{name}` | 201 ShelfDetail。棚と作成者の参加を同時保存 |
 | POST /api/shelves/join | `{inviteCode}` | 200 Shelf。同じ本人の再参加は重複させない |
-| GET /api/shelves/{shelfId} | 棚への参加が必要 | ShelfDetail |
-| GET /api/shelves/{shelfId}/books | limit=30, cursor | Page&lt;Book&gt; |
-| POST /api/shelves/{shelfId}/books | `{title, authors: []}` | 201 Book |
 | GET /api/shelves/{shelfId}/posts | limit=6, cursor、時刻降順 | Page&lt;Post&gt; |
 | POST /api/shelves/{shelfId}/posts | PostInput＋Idempotency-Key | 201 `{post, readingRecord}` |
 | GET /api/shelves/{shelfId}/reading | limit=30, cursor、JWT本人分のみ | Page&lt;ReadingRecord&gt; |
 
-棚作成・招待参加は今回のフロント先行契約です。以前の固定棚・固定本人のローカル案から、誰でも登録して利用開始できる導線へ変更しています。コードの具体形式・発行／失効方法はGo実装時に決めてください。推測しにくいコードをサーバーで発行し、ownerだけに開示します。招待コードを知っている認証済みユーザーが参加できる方式です。
+招待参加はフロントの先行契約です。コードの具体形式と発行・失効方法はGoの実装時に決めます。推測しにくいコードをサーバーで発行し、ownerだけに開示します。招待コードを知っている認証済みユーザーが参加できる方式です。
 
 ## 応答の型
 
@@ -37,7 +46,7 @@ Usersは実装済みのsnake_caseを維持します。フロントはこの応�
 type ReadingStatus = "reading" | "paused" | "finished";
 type Shelf = { shelfId: string; name: string };
 type Member = { userId: string; displayName: string };
-type ShelfDetail = Shelf & { members: Member[]; inviteCode?: string };
+type ShelfDetail = Shelf & { members: Member[]; inviteCode?: string; role?: "owner" | "member" };
 type Book = {
   shelfId: string; bookId: string; title: string; authors: string[];
   addedBy: string | null; createdAt: string; coverUrl: string | null;
@@ -72,7 +81,7 @@ type PostInput = {
 
 エラーは既存の `{error: "..."}` と将来の `{error: {code, message}}` をクライアントで受け取れます。画面は任意の内部エラー文字列を表示せず、HTTPコードごとの案内に変換します。401は再ログイン、403は参加先確認、409は最新情報の再取得。保存通信の失敗を「未保存」と断定しません。
 
-## AWS接続を有効にする前の確認
+## 招待・本・読書記録のAWS接続を有効にする前の確認
 
 1. 認証済みの実アカウントで `/api/me` の取得・登録・再読込を確認する。
 2. 上記Goルート、本棚の認可、入力検証、DynamoDBテーブル、Lambdaのテーブル名環境変数と最小IAM権限を追加する。

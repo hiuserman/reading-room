@@ -15,9 +15,14 @@ import (
 
 // ハンドラー側のエラー判定用
 var (
-	ErrInvalidShelfName = errors.New("本棚名はは1-60文字で指定してください")
-	ErrUnauthorized     = errors.New("本棚の操作権限がありません")
-	ErrProfileRequired  = errors.New("先にプロフィールを登録してください")
+	ErrInvalidShelfName   = errors.New("本棚名はは1-60文字で指定してください")
+	ErrUnauthorized       = errors.New("本棚の操作権限がありません")
+	ErrProfileRequired    = errors.New("先にプロフィールを登録してください")
+	ErrForbidden          = errors.New("この本棚には参加していません")
+	ErrShelfNotFound      = errors.New("本棚が見つかりません")
+	ErrShelfOwnerRequired = errors.New("オーナーだけが本棚を削除できます")
+	ErrShelfNotEmpty      = errors.New("本棚に本が残っています")
+	ErrShelfChanged       = errors.New("本棚の状態が変わりました")
 )
 
 // 本棚に関するビジネスロジック
@@ -80,6 +85,7 @@ func (s *Service) CreateShelf(ctx context.Context, userID string, name string) (
 	response := ShelfDetailResponse{
 		ShelfID: shelf.ShelfID,
 		Name:    shelf.Name,
+		Role:    "owner",
 		Members: []MemberResponse{
 			{
 				UserID:      profile.UserID,
@@ -89,4 +95,140 @@ func (s *Service) CreateShelf(ctx context.Context, userID string, name string) (
 	}
 
 	return &response, nil
+}
+
+// 本棚への参加状態を確認
+// 本の登録・投稿でも使う
+func (s *Service) RequireMember(ctx context.Context, shelfID string, userID string) (*Membership, error) {
+	_, membership, err := s.getOpenShelfForMember(ctx, shelfID, userID)
+	return membership, err
+}
+
+func (s *Service) getOpenShelfForMember(ctx context.Context, shelfID, userID string) (*Shelf, *Membership, error) {
+	if userID == "" {
+		return nil, nil, ErrUnauthorized
+	}
+
+	membership, err := GetMembership(
+		ctx,
+		s.db,
+		s.membersTable,
+		shelfID,
+		userID,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if membership == nil || membership.Status != "active" {
+		return nil, nil, ErrForbidden
+	}
+
+	shelf, err := GetShelf(ctx, s.db, s.shelvesTable, shelfID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if shelf == nil {
+		return nil, nil, ErrShelfNotFound
+	}
+	return shelf, membership, nil
+}
+
+// 参加者が本棚情報を取得できる
+func (s *Service) GetShelfForMember(ctx context.Context, shelfID string, userID string) (*ShelfDetailResponse, error) {
+	shelf, membership, err := s.getOpenShelfForMember(ctx, shelfID, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	memberships, err := ListMemberships(ctx, s.db, s.membersTable, shelfID)
+	if err != nil {
+		return nil, err
+	}
+
+	members := make([]MemberResponse, 0, len(memberships))
+
+	for _, membership := range memberships {
+		if membership.Status != "active" {
+			continue
+		}
+
+		profile, err := user.GetUser(ctx, s.db, membership.UserID, s.usersTable)
+		if err != nil {
+			return nil, fmt.Errorf("参加者のプロフィール取得に失敗: %w", err)
+		}
+		if profile == nil {
+			continue
+		}
+
+		members = append(members, MemberResponse{
+			UserID:      membership.UserID,
+			DisplayName: profile.DisplayName,
+		})
+	}
+
+	return &ShelfDetailResponse{
+		ShelfID: shelf.ShelfID,
+		Name:    shelf.Name,
+		Members: members,
+		Role:    membership.Role,
+	}, nil
+}
+
+func (s *Service) ListShelvesForMember(ctx context.Context, userID string, limit int32, afterShelfID string) (*ShelfListResponse, error) {
+	if userID == "" {
+		return nil, ErrUnauthorized
+	}
+
+	shelfIDs, next, err := ListShelfIDsByUser(
+		ctx, s.db, s.membersTable, userID, limit, afterShelfID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShelfListResponse{
+		Items: make([]ShelfSummary, 0, len(shelfIDs)),
+	}
+	if next != "" {
+		response.NextCursor = &next
+	}
+
+	for _, shelfID := range shelfIDs {
+		shelf, _, err := s.getOpenShelfForMember(ctx, shelfID, userID)
+		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrShelfNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		response.Items = append(response.Items, ShelfSummary{
+			ShelfID: shelf.ShelfID,
+			Name:    shelf.Name,
+		})
+	}
+
+	return response, nil
+}
+
+// DeleteShelf はオーナーの空の本棚を利用できない状態にします。
+func (s *Service) DeleteShelf(ctx context.Context, shelfID, userID, booksTable string) error {
+	shelf, membership, err := s.getOpenShelfForMember(ctx, shelfID, userID)
+	if err != nil {
+		return err
+	}
+	if membership.Role != "owner" {
+		return ErrShelfOwnerRequired
+	}
+
+	hasBooks, err := shelfHasBooks(ctx, s.db, booksTable, shelfID)
+	if err != nil {
+		return err
+	}
+	if hasBooks {
+		return ErrShelfNotEmpty
+	}
+
+	return markShelfDeleted(ctx, s.db, s.shelvesTable, s.membersTable, shelf, membership, time.Now().UTC().Format(time.RFC3339Nano))
 }

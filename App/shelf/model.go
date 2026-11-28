@@ -2,10 +2,12 @@ package shelf
 
 // 本棚情報
 type Shelf struct {
-	ShelfID   string `json:"shelfId" dynamodbav:"shelfId"`
-	Name      string `json:"name" dynamodbav:"name"`
-	CreatedBy string `json:"createdBy" dynamodbav:"createdBy"`
-	CreatedAt string `json:"createdAt" dynamodbav:"createdAt"`
+	ShelfID       string  `json:"shelfId" dynamodbav:"shelfId"`
+	Name          string  `json:"name" dynamodbav:"name"`
+	CreatedBy     string  `json:"createdBy" dynamodbav:"createdBy"`
+	CreatedAt     string  `json:"createdAt" dynamodbav:"createdAt"`
+	BooksRevision *int64  `json:"-" dynamodbav:"booksRevision,omitempty"`
+	DeletedAt     *string `json:"-" dynamodbav:"deletedAt,omitempty"`
 }
 
 // 誰がどの本棚に参加しているか
@@ -28,4 +30,15 @@ type ShelfDetailResponse struct {
 	ShelfID string           `json:"shelfId"`
 	Name    string           `json:"name"`
 	Members []MemberResponse `json:"members"`
+	Role    string           `json:"role,omitempty"`
+}
+
+type ShelfSummary struct {
+	ShelfID string `json:"shelfId"`
+	Name    string `json:"name"`
+}
+
+type ShelfListResponse struct {
+	Items      []ShelfSummary `json:"items"`
+	NextCursor *string        `json:"nextCursor"`
 }

@@ -1,12 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { ApiError, type api, type Book, type Page, type Post, type PostInput, type Profile, type ReadingRecord, type ReadingStatus, type ShelfDetail } from "../../lib/reading-api";
+import { ApiError, deleteApiEnabled, type api, type Book, type Page, type Post, type PostInput, type Profile, type ReadingRecord, type ReadingStatus, type ShelfDetail } from "../../lib/reading-api";
 import { login } from "../auth/session";
+import DeleteConfirmation from "./delete-confirmation";
 import s from "./reading.module.css";
 
-type Props = { client: typeof api; profile: Profile; shelf: ShelfDetail; preview: boolean; onShelves: () => void; onAccount: () => void };
 type Tab = "feed" | "write" | "books";
+type Props = {
+  client: typeof api;
+  profile: Profile;
+  shelf: ShelfDetail;
+  preview: boolean;
+  readingEnabled: boolean;
+  onShelves: () => void;
+  view: Tab | "add";
+  onView: (view: Tab | "add", replace?: boolean) => void;
+  onBookCount: (count: number | null) => void;
+};
 type Draft = { bookId: string; status: ReadingStatus; page: string; comment: string; spoiler: boolean; version: number };
 type Attempt = { key: string; input: PostInput };
 const blank: Draft = { bookId: "", status: "reading", page: "", comment: "", spoiler: false, version: 0 };
@@ -16,23 +27,36 @@ const message = (error: unknown) => error instanceof ApiError ? error.message : 
 const palette = ["#78614d", "#6d7d6a", "#646a83", "#986c56", "#9a875f"];
 const color = (id: string) => palette[Array.from(id).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % palette.length];
 
-function Icon({ name }: { name: Tab | "arrow" | "refresh" | "plus" }) {
+function Icon({ name }: { name: Tab | "arrow" }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {name === "feed" ? <><rect x="4" y="3" width="16" height="7" rx="2" /><rect x="4" y="14" width="16" height="7" rx="2" /></> : name === "books" ? <><path d="M3 4h6v16H3zM12 5l6-1 3 15-6 1zM6 8v6" /></> : name === "arrow" ? <path d="m9 5 7 7-7 7" /> : name === "refresh" ? <><path d="M20 8A8 8 0 1 0 20 16M20 3v5h-5" /></> : <path d="M12 5v14M5 12h14" />}
+    {name === "feed" ? <><rect x="4" y="3" width="16" height="7" rx="2" /><rect x="4" y="14" width="16" height="7" rx="2" /></> : name === "books" ? <path d="M3 4h6v16H3zM12 5l6-1 3 15-6 1zM6 8v6" /> : name === "arrow" ? <path d="m9 5 7 7-7 7" /> : <path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4" />}
   </svg>;
 }
 
 function Cover({ book, small = false }: { book: Pick<Book, "bookId" | "title" | "authors">; small?: boolean }) {
-  return <div className={`${s.cover} ${small ? s.coverSmall : ""}`} style={{ "--book-color": color(book.bookId) } as CSSProperties} aria-hidden="true"><span className={s.coverMark}>綴</span><span className={s.coverTitle}>{book.title}</span><span className={s.coverAuthor}>{book.authors.join("・") || "ある日の一冊"}</span></div>;
+  return <div className={`${s.cover} ${small ? s.coverSmall : ""}`} style={{ "--book-color": color(book.bookId) } as CSSProperties} aria-hidden="true">
+    <span className={s.coverTitle}>{book.title}</span>
+  </div>;
 }
 
 function PostCard({ post, own }: { post: Post; own: boolean }) {
   const [revealed, setRevealed] = useState(false);
   const date = new Date(post.createdAt);
-  return <article className={s.postCard} style={{ "--scene-color": color(post.bookId) } as CSSProperties} aria-label={`${post.user.displayName}の読書記録`}>
-    <div className={s.postScene} aria-hidden="true"><Cover book={post.book} /></div>
-    <header className={s.postTop}><span className={s.person}><span className={s.avatar}>{Array.from(post.user.displayName)[0]}</span>{post.user.displayName}{own && <small>あなた</small>}</span><span className={s.date}>{date.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}</span></header>
-    <div className={s.postBody}><p className={s.postBook}>{post.book.title}</p><p className={s.postAuthors}>{post.book.authors.join("・") || "著者未設定"}</p><time className={s.postTime} dateTime={post.createdAt}>{date.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time><p className={s.progress}><span className={s.statusDot} />{labels[post.status]}{post.currentPage !== null && <span> · {post.currentPage}ページ</span>}</p>
+  return <article className={s.postCard} aria-label={`${post.user.displayName}の読書記録`}>
+    <header className={s.postTop}>
+      <span className={s.person}><span className={s.avatar} aria-hidden="true">{Array.from(post.user.displayName)[0]}</span><span>{post.user.displayName}{own && <small>自分</small>}</span></span>
+      <span className={s.date}>{date.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}</span>
+    </header>
+    <div className={s.postBody}>
+      <div className={s.postIdentity}>
+        <Cover book={post.book} small />
+        <div className={s.postDetails}>
+          <h2 className={s.postBook}>{post.book.title}</h2>
+          {post.book.authors.length > 0 && <p className={s.postAuthors}>{post.book.authors.join("・")}</p>}
+        </div>
+      </div>
+      <time className={s.postTime} dateTime={post.createdAt}>{date.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>
+      <p className={s.progress}><span className={s.statusDot} />{labels[post.status]}{post.currentPage !== null && <span> · {post.currentPage}ページ</span>}</p>
       {post.containsSpoiler && post.comment ? <><button className={s.spoilerButton} type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? "ひとことを隠す −" : "ネタバレを含むひとこと ＋"}</button>{revealed && <p className={s.comment}>{post.comment}</p>}</> : post.comment && <p className={s.comment}>{post.comment}</p>}
     </div>
   </article>;
@@ -67,8 +91,9 @@ function restore(value: string | null): { draft: Draft; attempt: Attempt | null 
   } catch { return null; }
 }
 
-export default function Library({ client, profile, shelf, preview, onShelves, onAccount }: Props) {
-  const [tab, setTab] = useState<Tab>("feed");
+export default function Library({ client, profile, shelf, preview, readingEnabled, onShelves, view, onView, onBookCount }: Props) {
+  const adding = view === "add";
+  const tab = adding ? "books" : view;
   const [books, setBooks] = useState<Book[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [records, setRecords] = useState<ReadingRecord[]>([]);
@@ -83,31 +108,36 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
   const [posting, setPosting] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [query, setQuery] = useState("");
-  const [adding, setAdding] = useState(false);
   const [bookTitle, setBookTitle] = useState("");
+  const [titleError, setTitleError] = useState("");
   const [authors, setAuthors] = useState("");
   const [bookBusy, setBookBusy] = useState(false);
   const [bookUncertain, setBookUncertain] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
+  const [unverifiedDeletion, setUnverifiedDeletion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLElement>(null);
   const mounted = useRef(true);
   const request = useRef<AbortController | null>(null);
   const postLock = useRef(false);
   const bookLock = useRef(false);
+  const deletionToCheck = useRef<string | null>(null);
   const storageKey = `tsuzuri:draft:${profile.user_id}:${shelf.shelfId}`;
 
   useEffect(() => {
     mounted.current = true;
-    if (!preview) {
-      try { const saved = restore(sessionStorage.getItem(storageKey)); if (saved) { setDraft(saved.draft); setAttempt(saved.attempt); if (saved.attempt) { setTab("write"); setNotice("送信結果が未確認の記録があります。同じ内容で再確認できます。"); } } } catch { /* Storage can be unavailable. */ }
+    if (!preview && readingEnabled) {
+      try { const saved = restore(sessionStorage.getItem(storageKey)); if (saved) { setDraft(saved.draft); setAttempt(saved.attempt); if (saved.attempt) { onView("write", true); setNotice("送信結果が未確認の記録があります。同じ内容で再確認できます。"); } } } catch { /* Storage can be unavailable. */ }
     }
     setDraftReady(true);
     return () => { mounted.current = false; request.current?.abort(); };
-  }, [preview, storageKey]);
+  }, [preview, readingEnabled, storageKey]);
 
   useEffect(() => {
-    if (!draftReady || preview) return;
+    if (!draftReady || preview || !readingEnabled) return;
     try { sessionStorage.setItem(storageKey, JSON.stringify({ draft, attempt })); } catch { /* In-memory editing still works. */ }
-  }, [attempt, draft, draftReady, preview, storageKey]);
+  }, [attempt, draft, draftReady, preview, readingEnabled, storageKey]);
 
   const load = useCallback(async () => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
@@ -115,8 +145,8 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
     try {
       const [allBooks, allReading, recent] = await Promise.all([
         everyPage(cursor => client.listBooks(shelf.shelfId, cursor, controller.signal)),
-        everyPage(cursor => client.listReading(shelf.shelfId, cursor, controller.signal)),
-        client.listPosts(shelf.shelfId, undefined, controller.signal),
+        readingEnabled ? everyPage(cursor => client.listReading(shelf.shelfId, cursor, controller.signal)) : Promise.resolve([]),
+        readingEnabled ? client.listPosts(shelf.shelfId, undefined, controller.signal) : Promise.resolve({ items: [] }),
       ]);
       if (!mounted.current || request.current !== controller || controller.signal.aborted) return;
       if (allBooks.some(book => book.shelfId !== shelf.shelfId) || allReading.some(record => record.shelfId !== shelf.shelfId || record.userId !== profile.user_id) || recent.items.some(post => post.shelfId !== shelf.shelfId)) throw new ApiError(502, "INVALID_RESPONSE", "本棚の情報を確認できませんでした。もう一度読み込んでください。");
@@ -124,7 +154,13 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
       setRecords(allReading);
       setPosts(Array.from(new Map(recent.items.map(post => [post.postId, post])).values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6));
       setLoaded(true);
-      setDraft(previous => {
+      const deletedId = deletionToCheck.current;
+      deletionToCheck.current = null;
+      setUnverifiedDeletion(false);
+      const stillListed = deletedId && allBooks.some(book => book.bookId === deletedId);
+      if (deletedId) setNotice(stillListed ? "選んだ本は一覧にあります。内容を確認してから操作してください。" : "選んだ本は一覧からなくなりました。");
+      if (readingEnabled) setDraft(previous => {
+        if (deletedId && previous.bookId === deletedId && !stillListed) return blank;
         if (previous.bookId || !allBooks.length) return previous;
         const first = allBooks[0]; const record = allReading.find(value => value.bookId === first.bookId);
         return { ...previous, bookId: first.bookId, status: record?.status ?? "reading", page: record?.currentPage?.toString() ?? "", version: record?.version ?? 0 };
@@ -134,10 +170,29 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
       setError(message(err)); setErrorStatus(err instanceof ApiError ? err.status : 0);
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) { setBooks([]); setPosts([]); setRecords([]); setLoaded(false); }
     } finally { if (mounted.current && request.current === controller) { request.current = null; setLoading(false); } }
-  }, [client, profile.user_id, shelf.shelfId]);
+  }, [client, profile.user_id, readingEnabled, shelf.shelfId]);
   useEffect(() => { void load(); return () => { request.current?.abort(); request.current = null; }; }, [load]);
 
-  function navigate(next: Tab) { setTab(next); setNotice(""); window.scrollTo({ top: 0 }); requestAnimationFrame(() => heading.current?.focus({ preventScroll: true })); }
+  useEffect(() => {
+    onBookCount(loaded && !loading && !bookBusy && !bookUncertain && !unverifiedDeletion && !errorStatus ? books.length : null);
+  }, [books.length, loaded, loading, bookBusy, bookUncertain, unverifiedDeletion, errorStatus, onBookCount]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [view]);
+
+  function navigate(next: Tab) {
+    if (view !== next) onView(next);
+    setNotice("");
+  }
+  function openBookForm() {
+    setError("");
+    setNotice("");
+    setTitleError("");
+    onView("add");
+  }
+  function closeBookForm(saved = false) {
+    onView("books", saved);
+    setError("");
+    setTitleError("");
+  }
   function selectBook(id: string) {
     if (attempt || posting || conflict) return;
     const record = records.find(item => item.bookId === id);
@@ -148,7 +203,7 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
 
   async function submitPost(event?: FormEvent) {
     event?.preventDefault();
-    if (postLock.current || conflict || !loaded) return;
+    if (!readingEnabled || postLock.current || conflict || !loaded) return;
     const currentPage = draft.page.trim() === "" ? null : Number(draft.page);
     if (!attempt && (!books.some(book => book.bookId === draft.bookId) || currentPage !== null && (!Number.isInteger(currentPage) || currentPage < 0 || currentPage > 2147483647) || length(draft.comment) > 200)) { setError("本を選び、ページは0以上の整数、ひとことは200文字以内で入力してください。"); return; }
     const sent = attempt ?? { key: crypto.randomUUID(), input: { bookId: draft.bookId, status: draft.status, currentPage, comment: draft.comment.trim(), containsSpoiler: draft.spoiler && draft.comment.trim() !== "", expectedVersion: draft.version } };
@@ -189,39 +244,99 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
   async function addBook(event: FormEvent) {
     event.preventDefault(); if (bookLock.current || bookUncertain) return;
     const title = bookTitle.trim(); const names = authors.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    if (!title || length(title) > 200 || names.length > 10 || names.some(name => length(name) > 100)) { setError("タイトルは1〜200文字、著者は1人100文字以内・10人までで入力してください。"); return; }
+    if (!title || length(title) > 200) {
+      setTitleError(title ? "タイトルは200文字以内で入力してください。" : "タイトルを入力してください。");
+      titleInput.current?.focus();
+      return;
+    }
+    if (names.length > 10 || names.some(name => length(name) > 100)) { setError("著者は1人100文字以内・10人までで入力してください。"); return; }
     bookLock.current = true; setBookBusy(true); setError(""); setErrorStatus(0);
     try {
       const book = await client.createBook(shelf.shelfId, { title, authors: names });
       if (!mounted.current) return;
-      setBooks(previous => [book, ...previous.filter(item => item.bookId !== book.bookId)]); setAdding(false); setBookTitle(""); setAuthors(""); setQuery(""); selectBook(book.bookId);
-      setNotice(preview ? "見本の本棚に追加しました。再読み込みでリセットされます。" : "新しい一冊を、本棚に追加しました。");
+      if (book.shelfId !== shelf.shelfId) throw new ApiError(502, "INVALID_RESPONSE", "保存先を確認できませんでした。一覧を更新してください。");
+      setBooks(previous => [book, ...previous.filter(item => item.bookId !== book.bookId)]);
+      closeBookForm(true);
+      setBookTitle(""); setAuthors(""); setQuery("");
+      if (readingEnabled) selectBook(book.bookId);
+      setNotice("「" + book.title + "」を追加しました。");
     } catch (err) {
       if (!mounted.current) return;
       showError(err); if (!(err instanceof ApiError) || err.status === 0 || err.status >= 500 || err.status === 408) setBookUncertain(true);
     } finally { bookLock.current = false; if (mounted.current) setBookBusy(false); }
   }
 
+  function canDeleteBook(book: Book) {
+    return (preview || deleteApiEnabled) && (shelf.role === "owner" || book.addedBy === profile.user_id);
+  }
+
+  async function deleteBook() {
+    if (!deleteTarget || bookLock.current || loading || unverifiedDeletion || posting || attempt || conflict || !canDeleteBook(deleteTarget)) return;
+    bookLock.current = true;
+    setBookBusy(true);
+    setError("");
+    setErrorStatus(0);
+    setNotice("");
+    try {
+      await client.deleteBook(shelf.shelfId, deleteTarget.bookId);
+      if (!mounted.current) return;
+      setBooks(previous => previous.filter(book => book.bookId !== deleteTarget.bookId));
+      setDraft(previous => previous.bookId === deleteTarget.bookId ? blank : previous);
+      setNotice(`「${deleteTarget.title}」を削除しました。`);
+    } catch (err) {
+      if (!mounted.current) return;
+      if (!(err instanceof ApiError) || err.status === 0 || err.status === 408 || err.status >= 500 || err.status === 404 || err.status === 409) {
+        deletionToCheck.current = deleteTarget.bookId;
+        setUnverifiedDeletion(true);
+        setNotice("最新の本の一覧を確認してから操作してください。");
+        await load();
+      } else {
+        setError(message(err));
+        if (err.status === 401) setErrorStatus(401);
+      }
+    } finally {
+      bookLock.current = false;
+      if (mounted.current) {
+        setBookBusy(false);
+        setDeleteTarget(null);
+        requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+      }
+    }
+  }
+
   const filtered = books.filter(book => `${book.title} ${book.authors.join(" ")}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selected = books.find(book => book.bookId === draft.bookId);
   const unavailable = !loaded || errorStatus === 401 || errorStatus === 403;
   const locked = posting || !!attempt || conflict;
-  const titles = { feed: "みんなの、いま。", write: "今日は、どこまで？", books: adding ? "次の一冊を、本棚に。" : "これまでの本。" };
+  const titles = { feed: "読書ログ", write: "読書を記録", books: adding ? "本を追加" : "本の一覧" };
+  const addFormOpen = tab === "books" && adding;
+  const showTabs = readingEnabled && !addFormOpen;
 
-  return <><main className={s.main}>
-    <div className={s.sectionHeading}><div><p className={s.eyebrow}>{tab === "feed" ? "READING TOGETHER" : tab === "write" ? "YOUR READING MOMENT" : "OUR LIBRARY"}</p><h1 className={s.title} ref={heading} tabIndex={-1}>{titles[tab]}</h1></div>{tab === "feed" && <button className={s.iconButton} aria-label="記録を再読み込み" disabled={loading || posting || bookBusy} onClick={() => void load()}><Icon name="refresh" /></button>}</div>
+  return <><main className={showTabs ? s.main + " " + s.withTabs : s.main} onFocusCapture={event => {
+    const boundary = menu.current?.getBoundingClientRect().top;
+    const target = event.target;
+    if (boundary !== undefined && target.getBoundingClientRect().bottom > boundary) {
+      requestAnimationFrame(() => target.scrollIntoView({ block: "center", inline: "nearest" }));
+    }
+  }}>
+    {addFormOpen && <button className={s.backButton} type="button" disabled={bookBusy} onClick={() => closeBookForm()}>
+      <span aria-hidden="true">←</span> 本の一覧へ
+    </button>}
+    <div className={s.sectionHeading}>
+      <h2 className={s.sectionTitle} ref={heading} tabIndex={-1}>{titles[tab]}</h2>
+      {tab === "books" && !adding && !unavailable &&
+        <button className={s.primary} type="button" disabled={bookBusy} onClick={openBookForm}>＋ 本を追加</button>}
+      {tab === "feed" && <button className={s.secondary} type="button" disabled={loading || posting || bookBusy} onClick={() => void load()}>ログを更新</button>}
+    </div>
     {notice && <p className={s.notice} role="status">{notice}</p>}
     {error && <div className={s.error} role="alert"><p>{error}</p>{errorStatus === 401 ? <button className={s.secondary} onClick={() => void login().catch(showError)}>ログインし直す</button> : errorStatus === 403 ? <button className={s.secondary} onClick={onShelves}>本棚を選び直す</button> : !loaded && <button className={s.secondary} disabled={loading} onClick={() => void load()}>もう一度読み込む</button>}</div>}
     {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}
-    {!unavailable && tab === "feed" && <>
-      <p className={s.subtitle}>読んだ日も、ひと休みの日も。<span className={s.badge}>最近の6件</span></p>
+    {readingEnabled && !unavailable && tab === "feed" && <>
       <div className={s.feed}>{posts.map(post => <PostCard key={post.postId} post={post} own={post.userId === profile.user_id} />)}</div>
-      {!posts.length && <div className={s.empty}><span className={s.emptyIcon}><Icon name="books" /></span><h2>まだ、最初のページ。</h2><p>今日の一冊と、ひとことを残してみませんか。</p><button className={s.primary} onClick={() => books.length ? navigate("write") : (setAdding(true), navigate("books"))}>{books.length ? "最初の記録を残す" : "最初の一冊を追加する"}</button></div>}
-      {!!posts.length && <footer className={s.footer}><p>ここまでが、最近の記録。</p><small>これまでの本は、ライブラリに残ります。</small><button className={s.textButton} onClick={() => navigate("books")}>本を見にいく ↗</button></footer>}
+      {!posts.length && <div className={s.empty}><h2>まだ読書ログがありません</h2><button className={s.primary} onClick={() => books.length ? navigate("write") : openBookForm()}>{books.length ? "記録する" : "本を追加する"}</button></div>}
     </>}
-    {!unavailable && tab === "write" && <section className={s.compose}>
-      <p className={s.subtitle}>一ページでも、ひと休みでも。</p>
-      {!books.length ? <div className={s.empty}><Icon name="books" /><h2>まずは、一冊。</h2><p>記録したい本を、本棚に追加しましょう。</p><button className={s.primary} onClick={() => { setAdding(true); navigate("books"); }}>本を追加する</button></div> : <form className={s.form} onSubmit={submitPost} noValidate>
+    {readingEnabled && !unavailable && tab === "write" && <section className={s.compose}>
+      {!books.length ? <div className={s.empty}><h2>記録する本を追加してください</h2><button className={s.primary} onClick={openBookForm}>本を追加する</button></div> : <form className={s.form} onSubmit={submitPost} noValidate>
         <div className={s.selectedBook}>{selected && <Cover book={selected} small />}<label className={s.field}>記録する本<select value={draft.bookId} disabled={locked} onChange={event => selectBook(event.target.value)}>{!selected && <option value="">本を選んでください</option>}{books.map(book => <option value={book.bookId} key={book.bookId}>{book.title}</option>)}</select><span className={s.hint}>{selected?.authors.join("・") || "著者未設定"}</span></label></div>
         <fieldset className={s.field} disabled={locked}><legend>いまの状態</legend><div className={s.statusOptions}>{(Object.keys(labels) as ReadingStatus[]).map(value => <label className={`${s.statusOption} ${draft.status === value ? s.statusSelected : ""}`} key={value}><input type="radio" name="reading-status" value={value} checked={draft.status === value} onChange={() => setDraft(previous => ({ ...previous, status: value }))} />{labels[value]}</label>)}</div></fieldset>
         <label className={s.field}>現在のページ <small>任意</small><input type="number" inputMode="numeric" min="0" max="2147483647" step="1" value={draft.page} disabled={locked} onChange={event => setDraft(previous => ({ ...previous, page: event.target.value }))} placeholder="例：120" /><span className={s.hint}>空欄のままでも記録できます。</span></label>
@@ -232,17 +347,73 @@ export default function Library({ client, profile, shelf, preview, onShelves, on
         <p className={s.hint}>{preview ? "見本だけの記録です。再読み込みするとリセットされます。" : "投稿時刻は自動で記録されます。"}</p>
       </form>}
     </section>}
-    {!unavailable && tab === "books" && <section className={s.library}>
-      {adding ? <><button className={s.backButton} disabled={bookBusy} onClick={() => setAdding(false)}>← 本の一覧へ</button><p className={s.subtitle}>表紙がなくても、タイトルからはじめよう。</p><form className={s.form} onSubmit={addBook} noValidate>
-        <label className={s.field}>タイトル<input autoFocus value={bookTitle} disabled={bookBusy || bookUncertain} onChange={event => setBookTitle(event.target.value)} placeholder="本のタイトル" required /></label>
+    {!unavailable && tab === "books" && <section>
+      {adding ? <form className={s.form} onSubmit={addBook} noValidate>
+        <label className={s.field}>タイトル
+          <input ref={titleInput} value={bookTitle} disabled={bookBusy || bookUncertain} onChange={event => { setBookTitle(event.target.value); setTitleError(""); }} placeholder="本のタイトル" required aria-invalid={!!titleError} aria-describedby={titleError ? "book-title-error" : undefined} />
+          {titleError && <span id="book-title-error" className={s.error} role="alert">{titleError}</span>}
+        </label>
         <label className={s.field}>著者 <small>任意</small><textarea rows={2} value={authors} disabled={bookBusy || bookUncertain} onChange={event => setAuthors(event.target.value)} placeholder="著者名" /><span className={s.hint}>複数いる場合は、1行に1人ずつ。</span></label>
-        {bookUncertain ? <div className={s.panel}><p>保存されている可能性があります。一覧を更新して確認してから、追加し直してください。</p><button className={s.secondary} type="button" disabled={loading} onClick={() => { void load(); setAdding(false); }}>本の一覧を更新する</button><button className={s.textButton} type="button" onClick={() => { setBookUncertain(false); setError(""); }}>一覧を確認しました。入力に戻る</button></div> : <button type="submit" className={s.primary} disabled={bookBusy}>{bookBusy ? "追加しています…" : preview ? "見本の本棚に追加する" : "本棚に追加する"}</button>}
-      </form></> : <><div className={s.sectionHeading}><p className={s.subtitle}>みんなが出会った、{books.length}冊。</p><button className={s.secondary} onClick={() => { setError(""); setAdding(true); }}>＋ 本を追加</button></div><label className={s.search}><span className={s.visuallyHidden}>タイトル・著者で検索</span><input type="search" className={s.searchInput} placeholder="タイトル・著者で探す" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <p className={s.hint}>{query.trim() ? `${filtered.length}冊の検索結果` : "すべての本"} · 本を選んで記録</p>
-        <div>{filtered.map(book => { const record = records.find(item => item.bookId === book.bookId); const member = shelf.members.find(item => item.userId === book.addedBy); return <button className={s.bookRow} key={book.bookId} onClick={() => writeBook(book.bookId)}><Cover book={book} small /><span className={s.bookInfo}><strong className={s.bookTitle}>{book.title}</strong><span className={s.bookMeta}>{book.authors.join("・") || "著者未設定"}</span><span className={s.bookMeta}>{book.addedBy === profile.user_id ? "あなた" : member?.displayName ?? "メンバー"}が追加{record ? ` · ${labels[record.status]}` : ""}</span>{record?.finishedAt && <span className={s.bookStatus}>✓ あなたは読了済み</span>}</span><Icon name="arrow" /></button>; })}</div>
-        {!filtered.length && <div className={s.empty}><Icon name="books" /><h2>{books.length ? "本が見つかりませんでした" : "これから増える、好きな本。"}</h2><p>{books.length ? "別のタイトルや著者で探してみてください。" : "最初の一冊を、ここに置いてみよう。"}</p><button className={s.secondary} onClick={() => books.length ? setQuery("") : setAdding(true)}>{books.length ? "検索をクリア" : "本を追加する"}</button></div>}
+        {bookUncertain ? <div className={s.panel}><p>保存されている可能性があります。一覧を更新して確認してから、追加し直してください。</p><button className={s.secondary} type="button" disabled={loading} onClick={() => { closeBookForm(); void load(); }}>本の一覧を更新する</button><button className={s.textButton} type="button" onClick={() => { setBookUncertain(false); setError(""); }}>一覧を確認しました。入力に戻る</button></div> : <button type="submit" className={s.primary} disabled={bookBusy}>{bookBusy ? "追加しています…" : "本棚に追加する"}</button>}
+        <p className={s.hint}>外部の書誌検索・ISBNからの自動入力は未実装です。</p>
+      </form> : <>
+        {books.length > 0 && <label className={s.search}>
+          <span className={s.visuallyHidden}>この本棚のタイトル・著者で検索</span>
+          <input type="search" className={s.searchInput} placeholder="この本棚の本を検索" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>}
+        <div className={s.listStatus}>
+          <p className={s.hint}>{query.trim() ? `${filtered.length}冊の検索結果` : `${books.length}冊`}</p>
+          <button className={s.textButton} type="button" aria-label="本の一覧を更新" disabled={loading || posting || bookBusy} onClick={() => void load()}>一覧を更新</button>
+        </div>
+        {filtered.length > 0 && <ul className={s.library}>{filtered.map(book => {
+          const record = records.find(item => item.bookId === book.bookId);
+          const member = shelf.members.find(item => item.userId === book.addedBy);
+          const content = <>
+            <Cover book={book} small />
+            <span className={s.bookInfo}>
+              <strong className={s.bookTitle}>{book.title}</strong>
+              <span className={s.bookMeta}>{book.authors.join("・") || "著者未設定"}</span>
+              <span className={s.bookMeta}>{book.addedBy === profile.user_id ? "あなたが追加" : member ? `${member.displayName}が追加` : "追加者不明"}{record ? ` · ${labels[record.status]}` : ""}</span>
+              {record?.finishedAt && <span className={s.bookStatus}>✓ あなたは読了済み</span>}
+            </span>
+          </>;
+          return <li className={s.bookEntry} key={book.bookId}>
+            {readingEnabled
+              ? <button className={s.bookRow} onClick={() => writeBook(book.bookId)}>{content}<Icon name="arrow" /></button>
+              : <div className={s.bookRow}>{content}</div>}
+            {canDeleteBook(book) && <button
+              className={s.deleteButton}
+              type="button"
+              aria-label={`「${book.title}」を削除`}
+              disabled={loading || bookBusy || locked || unverifiedDeletion}
+              onClick={() => setDeleteTarget(book)}
+            >削除</button>}
+          </li>;
+        })}</ul>}
+        {!filtered.length && <div className={s.empty}>
+          <Icon name="books" />
+          <h3>{books.length ? "本が見つかりませんでした" : "この本棚は空です"}</h3>
+          {books.length > 0 && <button className={s.secondary} type="button" onClick={() => setQuery("")}>検索をクリア</button>}
+        </div>}
+        {!readingEnabled && <p className={s.availability}>読書ログと進捗記録は未実装です。</p>}
       </>}
     </section>}
-    <div className={s.buttonRow}><button className={s.textButton} onClick={onShelves}>本棚を選ぶ</button><button className={s.textButton} onClick={onAccount}>プロフィール</button></div>
-  </main><nav className={s.tabs} aria-label="メインメニュー">{([{ id: "feed", label: "みんな" }, { id: "write", label: "記録する" }, { id: "books", label: "本" }] as const).map(item => <button key={item.id} className={`${s.navButton} ${tab === item.id ? s.navActive : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => navigate(item.id)}><span className={s.navIcon}><Icon name={item.id} /></span><span>{item.label}</span></button>)}</nav></>;
+    {deleteTarget && <DeleteConfirmation
+      title="本を削除しますか？"
+      name={deleteTarget.title}
+      detail="本棚から削除されます。"
+      pending={bookBusy}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => void deleteBook()}
+    />}
+  </main>
+    {showTabs && <nav ref={menu} className={s.tabs} aria-label="本棚のメニュー">
+      {([{ id: "books", label: "本" }, { id: "feed", label: "ログ" }, { id: "write", label: "記録" }] as const).map(item =>
+        <button key={item.id} className={`${s.navButton} ${tab === item.id ? s.navActive : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => navigate(item.id)}>
+          <span className={s.navIcon}><Icon name={item.id} /></span>
+          <span>{item.label}</span>
+        </button>
+      )}
+    </nav>}
+  </>;
 }

@@ -5,17 +5,20 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 type Handler struct {
-	service *Service
+	service    *Service
+	booksTable string
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, booksTable string) *Handler {
+	return &Handler{service: service, booksTable: booksTable}
 }
 
 func (h *Handler) CreateShelf(c *gin.Context) {
@@ -85,4 +88,107 @@ func (h *Handler) CreateShelf(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, created)
+}
+
+func (h *Handler) GetShelf(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+
+	shelfID := c.Param("shelfId")
+	userID := c.GetString("userID")
+
+	detail, err := h.service.GetShelfForMember(ctx, shelfID, userID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrUnauthorized):
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "ログインが必要です"})
+		case errors.Is(err, ErrForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": "この本棚には参加していません"})
+		case errors.Is(err, ErrShelfNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": "本棚が見つかりません"})
+		default:
+			log.Printf("本棚取得エラー: %v", err)
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "本棚を取得できませんでした"})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, detail)
+}
+
+func (h *Handler) ListShelves(c *gin.Context) {
+	userID := c.GetString("userID")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "ログインが必要です"})
+		return
+	}
+
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "30"))
+	if err != nil || limit < 1 || limit > 30 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "limitは1〜30の整数で指定してください"})
+		return
+	}
+
+	cursor := c.Query("cursor")
+	if cursor != "" {
+		id, err := uuid.Parse(cursor)
+		if err != nil || id.String() != cursor {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "cursorが不正です"})
+			return
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+
+	result, err := h.service.ListShelvesForMember(ctx, userID, int32(limit), cursor)
+	if err != nil {
+		log.Printf("参加棚一覧の取得に失敗: %v", err)
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "参加棚一覧を取得できませんでした"})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
+}
+
+func (h *Handler) DeleteShelf(c *gin.Context) {
+	userID := c.GetString("userID")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "ログインが必要です"})
+		return
+	}
+	shelfID := c.Param("shelfId")
+	id, err := uuid.Parse(shelfID)
+	if err != nil || id.String() != shelfID {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "本棚IDが不正です"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+
+	err = h.service.DeleteShelf(ctx, shelfID, userID, h.booksTable)
+	switch {
+	case err == nil:
+		c.Status(http.StatusNoContent)
+	case errors.Is(err, ErrForbidden):
+		c.JSON(http.StatusForbidden, gin.H{"error": "この本棚には参加していません"})
+	case errors.Is(err, ErrShelfOwnerRequired):
+		c.JSON(http.StatusForbidden, gin.H{"error": "オーナーだけが本棚を削除できます"})
+	case errors.Is(err, ErrShelfNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "本棚が見つかりません"})
+	case errors.Is(err, ErrShelfNotEmpty):
+		c.JSON(http.StatusConflict, gin.H{"error": gin.H{
+			"code":    "SHELF_NOT_EMPTY",
+			"message": "本棚の本をすべて削除してから、本棚を削除してください。",
+		}})
+	case errors.Is(err, ErrShelfChanged):
+		c.JSON(http.StatusConflict, gin.H{"error": gin.H{
+			"code":    "SHELF_CHANGED",
+			"message": "本棚の状態が変わりました。一覧を更新して確認してください。",
+		}})
+	default:
+		log.Printf("本棚の削除に失敗: %v", err)
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "本棚の削除結果を確認できませんでした"})
+	}
 }

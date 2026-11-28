@@ -14,7 +14,11 @@ try {
         ('NEXT_PUBLIC_API_BASE_URL=' + ($healthUrl -replace '/api/health$', '')),
         ('NEXT_PUBLIC_COGNITO_AUTHORITY=' + $auth.authority),
         ('NEXT_PUBLIC_COGNITO_CLIENT_ID=' + $auth.client_id),
-        ('NEXT_PUBLIC_COGNITO_DOMAIN=' + $auth.domain)
+        ('NEXT_PUBLIC_COGNITO_DOMAIN=' + $auth.domain),
+        'NEXT_PUBLIC_SHELVES_API_ENABLED=true',
+        'NEXT_PUBLIC_BOOKS_API_ENABLED=true',
+        'NEXT_PUBLIC_DELETE_API_ENABLED=true',
+        'NEXT_PUBLIC_READING_API_ENABLED=false'
     )
     [System.IO.File]::WriteAllLines([System.IO.Path]::GetFullPath($target), $lines, [System.Text.UTF8Encoding]::new($false))
     Write-Output 'Updated frontend/.env.production (public configuration only).'

@@ -6,4 +6,6 @@ type Book struct {
 	Title     string   `json:"title" dynamodbav:"title"`
 	Authors   []string `json:"authors" dynamodbav:"authors"`
 	CreatedAt string   `json:"createdAt" dynamodbav:"createdAt"`
+	AddedBy   *string  `json:"addedBy" dynamodbav:"addedBy"`
+	CoverURL  *string  `json:"coverUrl" dynamodbav:"coverUrl"`
 }

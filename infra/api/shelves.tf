@@ -24,6 +24,20 @@ resource "aws_dynamodb_table" "shelf_members" {
     name = "userId"
     type = "S"
   }
+  global_secondary_index {
+    name            = "userId-shelfId-index"
+    projection_type = "KEYS_ONLY"
+
+    key_schema {
+      attribute_name = "userId"
+      key_type       = "HASH"
+    }
+
+    key_schema {
+      attribute_name = "shelfId"
+      key_type       = "RANGE"
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "shelves_access" {
@@ -36,12 +50,22 @@ resource "aws_iam_role_policy" "shelves_access" {
       Effect = "Allow"
       Action = [
         "dynamodb:GetItem",
-        "dynamodb:PutItem"
+        "dynamodb:PutItem",
+        "dynamodb:Query",
       ]
       Resource = [
         aws_dynamodb_table.shelves.arn,
-        aws_dynamodb_table.shelf_members.arn
+        aws_dynamodb_table.shelf_members.arn,
+        "${aws_dynamodb_table.shelf_members.arn}/index/userId-shelfId-index",
       ]
+      }, {
+      Effect   = "Allow"
+      Action   = ["dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"]
+      Resource = aws_dynamodb_table.shelves.arn
+      }, {
+      Effect   = "Allow"
+      Action   = ["dynamodb:ConditionCheckItem"]
+      Resource = aws_dynamodb_table.shelf_members.arn
     }]
   })
 }

@@ -32,7 +32,7 @@ export default function ReadingFeed({ books, selected, onUpdate }: {
       <div className={styles.feed} aria-label="みんなの読書投稿・新しい順">
         {posts.slice(0, 6).map(post => <article key={post.id} className={styles.card} style={{ backgroundColor: post.book.color }}>
           <div className={styles.cardTop}><span>{post.person}</span><span>{labels[post.status]}</span></div>
-          <div className={styles.book}><small>綴り文庫 · SAMPLE COVER</small><h3>{post.book.title}</h3><span>{post.book.author}</span></div>
+          <div className={styles.book}><small>Tsuzuri · SAMPLE COVER</small><h3>{post.book.title}</h3><span>{post.book.author}</span></div>
           <div className={styles.moment}><time>{post.time}</time><p>{post.page === null ? "ページ未設定" : `${post.page}ページまで`} <span>／ {labels[post.status]}</span></p>
             {post.spoiler ? <><button type="button" aria-expanded={revealed.includes(post.id)} onClick={() => setRevealed(revealed.includes(post.id) ? revealed.filter(id => id !== post.id) : [...revealed, post.id])}>{revealed.includes(post.id) ? "ネタバレを隠す" : "ネタバレあり · ひとことを表示"}</button>{revealed.includes(post.id) && <p className={styles.comment}>{post.text}</p>}</> : post.text && <p className={styles.comment}>{post.text}</p>}
           </div>
