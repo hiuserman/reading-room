@@ -11,9 +11,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var ErrInsufficientScope = errors.New("required scope not found")
+var ErrInsufficientScope = errors.New("必要なスコープがありません")
 
-// Cognitoのアクセストークン項目
+// JWTから読み取るCognito固有の項目と標準項目を持つ
 type accessClaims struct {
 	TokenUse string `json:"token_use"`
 	ClientID string `json:"client_id"`
@@ -22,7 +22,7 @@ type accessClaims struct {
 	jwt.RegisteredClaims
 }
 
-// middolewareで使うためのVerifier
+// 信頼する発行元・クライアントID・公開鍵を保持する
 type CognitoVerifier struct {
 	keys          keyfunc.Keyfunc
 	issuer        string
@@ -30,19 +30,21 @@ type CognitoVerifier struct {
 	requiredScope string
 }
 
+// 起動時に公開鍵の取得先と検証条件を準備する
 func NewCognitoVerifier(ctx context.Context, issuer, clientID, requiredScope string) (*CognitoVerifier, error) {
 	issuer = strings.TrimSuffix(issuer, "/")
 	clientID = strings.TrimSpace(clientID)
 	requiredScope = strings.TrimSpace(requiredScope)
 
 	if issuer == "" || clientID == "" || requiredScope == "" {
-		return nil, fmt.Errorf("issuer, clientID, and requiredScope must be provided")
+		return nil, fmt.Errorf("発行元、クライアントID、必要なスコープを設定してください")
 	}
 
-	// issuerは信頼する環境変数から渡す。
-	// リクエストや未検証のJWTから取得しない。
+	// issuerは信頼する環境変数から渡す
+	// issuerから公開鍵のURLを組み立てる
 	jwksURL := issuer + "/.well-known/jwks.json"
 
+	// JWKSの公開鍵を読み込む
 	keys, err := keyfunc.NewDefaultCtx(ctx, []string{jwksURL})
 	if err != nil {
 		return nil, fmt.Errorf("公開鍵の初期化に失敗: %w", err)
@@ -56,10 +58,8 @@ func NewCognitoVerifier(ctx context.Context, issuer, clientID, requiredScope str
 	}, nil
 }
 
-func (v *CognitoVerifier) VerifyToken(
-	ctx context.Context,
-	tokenString string,
-) (string, error) {
+// リクエストのJWTを検証し、成功時にsubを本人IDとして返す
+func (v *CognitoVerifier) VerifyToken(ctx context.Context, tokenString string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
@@ -67,15 +67,16 @@ func (v *CognitoVerifier) VerifyToken(
 		return "", err
 	}
 
+	// JWTの項目をclaimsへ読み込み、公開鍵で署名と標準項目を検証する
 	var claims accessClaims
 
 	token, err := jwt.ParseWithClaims(
-		tokenString,
-		&claims,
-		v.keys.KeyfuncCtx(ctx),
-		jwt.WithValidMethods([]string{"RS256"}),
-		jwt.WithIssuer(v.issuer),
-		jwt.WithExpirationRequired(),
+		tokenString,                             // ヘッダーから取り出したJWT
+		&claims,                                 // 検証後のJWTの項目書き込み先
+		v.keys.KeyfuncCtx(ctx),                  // 署名確認に使う公開鍵
+		jwt.WithValidMethods([]string{"RS256"}), // 署名方式
+		jwt.WithIssuer(v.issuer),                // 発行元が設定したcognitoと一致するか確認
+		jwt.WithExpirationRequired(),            // 有効期限の項目を必須指定
 	)
 
 	if err != nil {
@@ -83,9 +84,10 @@ func (v *CognitoVerifier) VerifyToken(
 	}
 
 	if !token.Valid {
-		return "", errors.New("無効なトークンです")
+		return "", errors.New("トークンが無効です")
 	}
 
+	// token_useがaccessか確認する
 	if claims.TokenUse != "access" {
 		return "", errors.New("アクセストークンではありません")
 	}
@@ -98,6 +100,7 @@ func (v *CognitoVerifier) VerifyToken(
 		return "", errors.New("ユーザーIDがありません")
 	}
 
+	// scopeは空白区切りなので、一つずつ必要な権限と照合する
 	for _, scope := range strings.Fields(claims.Scope) {
 		if scope == v.requiredScope {
 			return claims.Subject, nil

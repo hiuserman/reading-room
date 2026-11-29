@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
+// ローカル学習用テーブルに本を保存する
 func CreateBook(book Book, db *dynamodb.Client) error {
 	item, err := attributevalue.MarshalMap(book)
 	if err != nil {
@@ -21,11 +22,12 @@ func CreateBook(book Book, db *dynamodb.Client) error {
 		TableName: aws.String("ShelfBooks"), Item: item,
 	})
 	if err != nil {
-		log.Printf("Couldn't add item to table. Here's why: %v\n", err)
+		log.Printf("本の保存に失敗: %v", err)
 	}
 	return err
 }
 
+// ローカル学習用テーブルから棚の本を探す
 func GetBooksByShelfID(shelfID string, db *dynamodb.Client) ([]Book, error) {
 	result, err := db.Scan(context.TODO(), &dynamodb.ScanInput{
 		TableName:        aws.String("ShelfBooks"),
@@ -36,7 +38,7 @@ func GetBooksByShelfID(shelfID string, db *dynamodb.Client) ([]Book, error) {
 	})
 
 	if err != nil {
-		log.Printf("Couldn't scan table. Here's why: %v\n", err)
+		log.Printf("本の一覧取得に失敗: %v", err)
 		return nil, err
 	}
 
@@ -46,7 +48,7 @@ func GetBooksByShelfID(shelfID string, db *dynamodb.Client) ([]Book, error) {
 		var book Book
 		err = attributevalue.UnmarshalMap(item, &book)
 		if err != nil {
-			log.Printf("Couldn't unmarshal item. Here's why: %v\n", err)
+			log.Printf("本のデータ変換に失敗: %v", err)
 			return nil, err
 		}
 		books = append(books, book)
@@ -56,13 +58,14 @@ func GetBooksByShelfID(shelfID string, db *dynamodb.Client) ([]Book, error) {
 
 var errBookWriteConflict = errors.New("本または本棚の状態が変わりました")
 
+// 参加状態の確認・本棚の更新番号変更・本の保存をまとめて行う
 func (h *Handler) putBook(ctx context.Context, book Book, userID string) error {
 	item, err := attributevalue.MarshalMap(book)
 	if err != nil {
 		return fmt.Errorf("本のデータ変換に失敗: %w", err)
 	}
 
-	// 本と一緒に棚の更新番号を進め、空の棚を削除する操作と競合させる。
+	// 本の保存と同時に棚のbooksRevisionを増やす
 	updateShelf := types.TransactWriteItem{Update: &types.Update{
 		TableName:           aws.String(h.shelvesTable),
 		Key:                 shelfKey(book.ShelfID),
@@ -94,16 +97,19 @@ func (h *Handler) putBook(ctx context.Context, book Book, userID string) error {
 	return nil
 }
 
+// 本棚テーブルの主キーを作る
 func shelfKey(shelfID string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{"shelfId": &types.AttributeValueMemberS{Value: shelfID}}
 }
 
+// 本テーブルの棚IDと本IDの組を作る
 func bookKey(shelfID, bookID string) map[string]types.AttributeValue {
 	key := shelfKey(shelfID)
 	key["bookId"] = &types.AttributeValueMemberS{Value: bookID}
 	return key
 }
 
+// 書き込み時に参加状態と必要ならowner権限を確認する
 func (h *Handler) checkMembership(shelfID, userID string, requireOwner bool) types.TransactWriteItem {
 	key := shelfKey(shelfID)
 	key["userId"] = &types.AttributeValueMemberS{Value: userID}
@@ -124,6 +130,7 @@ func (h *Handler) checkMembership(shelfID, userID string, requireOwner bool) typ
 	}}
 }
 
+// 削除前の権限判定に使う本を1件取得する
 func (h *Handler) getBook(ctx context.Context, shelfID, bookID string) (*Book, error) {
 	result, err := h.db.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName:      aws.String(h.booksTable),
@@ -143,12 +150,14 @@ func (h *Handler) getBook(ctx context.Context, shelfID, bookID string) (*Book, e
 	return &book, nil
 }
 
+// 権限と本棚の状態を再確認して本を削除する
 func (h *Handler) deleteBook(ctx context.Context, shelfID, bookID, userID string, owner bool) error {
 	deleteItem := &types.Delete{
 		TableName:           aws.String(h.booksTable),
 		Key:                 bookKey(shelfID, bookID),
 		ConditionExpression: aws.String("attribute_exists(bookId)"),
 	}
+	// owner以外はDB側でも追加者の一致を条件にする
 	if !owner {
 		deleteItem.ConditionExpression = aws.String("attribute_exists(bookId) AND addedBy = :userID")
 		deleteItem.ExpressionAttributeValues = map[string]types.AttributeValue{
@@ -175,6 +184,7 @@ func (h *Handler) deleteBook(ctx context.Context, shelfID, bookID, userID string
 	return nil
 }
 
+// 条件不一致と同時更新の競合を判定する
 func isBookWriteConflict(err error) bool {
 	var conflict *types.TransactionConflictException
 	if errors.As(err, &conflict) {
@@ -192,12 +202,14 @@ func isBookWriteConflict(err error) bool {
 	return false
 }
 
+// 棚IDでQueryし、次ページ用の本IDを返す
 func ListShelfBooks(ctx context.Context, db *dynamodb.Client, tableName, shelfID, cursor string, limit int32) ([]Book, *string, error) {
 	values := map[string]types.AttributeValue{
 		":shelf": &types.AttributeValueMemberS{Value: shelfID},
 	}
 	condition := "shelfId = :shelf"
 
+	// cursorより後のbookIdを検索条件に加える
 	if cursor != "" {
 		condition += " AND bookId > :after"
 		values[":after"] = &types.AttributeValueMemberS{Value: cursor}
@@ -226,6 +238,7 @@ func ListShelfBooks(ctx context.Context, db *dynamodb.Client, tableName, shelfID
 		}
 	}
 
+	// 続きがなければnextCursorはnilにする
 	if len(result.LastEvaluatedKey) == 0 {
 		return books, nil, nil
 	}

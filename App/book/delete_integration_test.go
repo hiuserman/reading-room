@@ -21,7 +21,7 @@ import (
 	"github.com/hiuserman/shelf"
 )
 
-// 実際の条件式とトランザクションを、検証専用のDynamoDB Localで確認する。
+// 実際の条件式とトランザクションを、検証専用のDynamoDB Localで確認する
 func TestBookAndShelfDeletion(t *testing.T) {
 	endpoint := os.Getenv("TEST_DYNAMODB_ENDPOINT")
 	if endpoint == "" {

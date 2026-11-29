@@ -17,19 +17,19 @@ import (
 )
 
 func TestVerifyToken(t *testing.T) {
-	// 正規の署名鍵。テスト終了後には残さない。
+	// 正規の署名鍵を生成する
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// 偽の署名を作るための別の鍵。
+	// 偽の署名を作るための別の鍵
 	otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// RSA公開鍵をJWKS形式で返す。
+	// RSA公開鍵をJWKS形式で返す
 	jwks := map[string]any{
 		"keys": []map[string]string{
 			{

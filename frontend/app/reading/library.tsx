@@ -308,9 +308,9 @@ export default function Library({ client, profile, shelf, preview, readingEnable
   const selected = books.find(book => book.bookId === draft.bookId);
   const unavailable = !loaded || errorStatus === 401 || errorStatus === 403;
   const locked = posting || !!attempt || conflict;
-  const titles = { feed: "読書ログ", write: "読書を記録", books: adding ? "本を追加" : "本の一覧" };
+  const titles = { feed: "ログ", write: "記録", books: adding ? "本を追加" : "本棚" };
   const addFormOpen = tab === "books" && adding;
-  const showTabs = readingEnabled && !addFormOpen;
+  const showTabs = !addFormOpen;
 
   return <><main className={showTabs ? s.main + " " + s.withTabs : s.main} onFocusCapture={event => {
     const boundary = menu.current?.getBoundingClientRect().top;
@@ -326,11 +326,12 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       <h2 className={s.sectionTitle} ref={heading} tabIndex={-1}>{titles[tab]}</h2>
       {tab === "books" && !adding && !unavailable &&
         <button className={s.primary} type="button" disabled={bookBusy} onClick={openBookForm}>＋ 本を追加</button>}
-      {tab === "feed" && <button className={s.secondary} type="button" disabled={loading || posting || bookBusy} onClick={() => void load()}>ログを更新</button>}
+      {tab === "feed" && readingEnabled && <button className={s.secondary} type="button" disabled={loading || posting || bookBusy} onClick={() => void load()}>ログを更新</button>}
     </div>
     {notice && <p className={s.notice} role="status">{notice}</p>}
     {error && <div className={s.error} role="alert"><p>{error}</p>{errorStatus === 401 ? <button className={s.secondary} onClick={() => void login().catch(showError)}>ログインし直す</button> : errorStatus === 403 ? <button className={s.secondary} onClick={onShelves}>本棚を選び直す</button> : !loaded && <button className={s.secondary} disabled={loading} onClick={() => void load()}>もう一度読み込む</button>}</div>}
     {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}
+    {!readingEnabled && (tab === "feed" || tab === "write") && <section className={s.comingSoon} role="status">提供予定</section>}
     {readingEnabled && !unavailable && tab === "feed" && <>
       <div className={s.feed}>{posts.map(post => <PostCard key={post.postId} post={post} own={post.userId === profile.user_id} />)}</div>
       {!posts.length && <div className={s.empty}><h2>まだ読書ログがありません</h2><button className={s.primary} onClick={() => books.length ? navigate("write") : openBookForm()}>{books.length ? "記録する" : "本を追加する"}</button></div>}
@@ -355,7 +356,6 @@ export default function Library({ client, profile, shelf, preview, readingEnable
         </label>
         <label className={s.field}>著者 <small>任意</small><textarea rows={2} value={authors} disabled={bookBusy || bookUncertain} onChange={event => setAuthors(event.target.value)} placeholder="著者名" /><span className={s.hint}>複数いる場合は、1行に1人ずつ。</span></label>
         {bookUncertain ? <div className={s.panel}><p>保存されている可能性があります。一覧を更新して確認してから、追加し直してください。</p><button className={s.secondary} type="button" disabled={loading} onClick={() => { closeBookForm(); void load(); }}>本の一覧を更新する</button><button className={s.textButton} type="button" onClick={() => { setBookUncertain(false); setError(""); }}>一覧を確認しました。入力に戻る</button></div> : <button type="submit" className={s.primary} disabled={bookBusy}>{bookBusy ? "追加しています…" : "本棚に追加する"}</button>}
-        <p className={s.hint}>外部の書誌検索・ISBNからの自動入力は未実装です。</p>
       </form> : <>
         {books.length > 0 && <label className={s.search}>
           <span className={s.visuallyHidden}>この本棚のタイトル・著者で検索</span>
@@ -395,7 +395,6 @@ export default function Library({ client, profile, shelf, preview, readingEnable
           <h3>{books.length ? "本が見つかりませんでした" : "この本棚は空です"}</h3>
           {books.length > 0 && <button className={s.secondary} type="button" onClick={() => setQuery("")}>検索をクリア</button>}
         </div>}
-        {!readingEnabled && <p className={s.availability}>読書ログと進捗記録は未実装です。</p>}
       </>}
     </section>}
     {deleteTarget && <DeleteConfirmation
@@ -408,7 +407,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
     />}
   </main>
     {showTabs && <nav ref={menu} className={s.tabs} aria-label="本棚のメニュー">
-      {([{ id: "books", label: "本" }, { id: "feed", label: "ログ" }, { id: "write", label: "記録" }] as const).map(item =>
+      {([{ id: "feed", label: "ログ" }, { id: "write", label: "記録" }, { id: "books", label: "本棚" }] as const).map(item =>
         <button key={item.id} className={`${s.navButton} ${tab === item.id ? s.navActive : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => navigate(item.id)}>
           <span className={s.navIcon}><Icon name={item.id} /></span>
           <span>{item.label}</span>

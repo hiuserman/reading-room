@@ -15,8 +15,8 @@ import (
 
 // ハンドラー側のエラー判定用
 var (
-	ErrInvalidShelfName   = errors.New("本棚名はは1-60文字で指定してください")
-	ErrUnauthorized       = errors.New("本棚の操作権限がありません")
+	ErrInvalidShelfName   = errors.New("本棚名は1〜60文字で入力してください")
+	ErrUnauthorized       = errors.New("ログインが必要です")
 	ErrProfileRequired    = errors.New("先にプロフィールを登録してください")
 	ErrForbidden          = errors.New("この本棚には参加していません")
 	ErrShelfNotFound      = errors.New("本棚が見つかりません")
@@ -55,10 +55,10 @@ func (s *Service) CreateShelf(ctx context.Context, userID string, name string) (
 		return nil, ErrInvalidShelfName
 	}
 
-	// JWTの本人IDで、登録済みプロフィールを取得する。
+	// JWTの本人IDで、登録済みプロフィールを取得する
 	profile, err := user.GetUser(ctx, s.db, userID, s.usersTable)
 	if err != nil {
-		return nil, fmt.Errorf("プロフィール取得に失敗: %w", err)
+		return nil, fmt.Errorf("プロフィールの取得に失敗: %w", err)
 	}
 	if profile == nil {
 		return nil, ErrProfileRequired
@@ -104,6 +104,7 @@ func (s *Service) RequireMember(ctx context.Context, shelfID string, userID stri
 	return membership, err
 }
 
+// 参加状態と本棚の利用状態を確認する
 func (s *Service) getOpenShelfForMember(ctx context.Context, shelfID, userID string) (*Shelf, *Membership, error) {
 	if userID == "" {
 		return nil, nil, ErrUnauthorized
@@ -148,6 +149,7 @@ func (s *Service) GetShelfForMember(ctx context.Context, shelfID string, userID 
 
 	members := make([]MemberResponse, 0, len(memberships))
 
+	// 有効な参加者だけを表示名とともに返す
 	for _, membership := range memberships {
 		if membership.Status != "active" {
 			continue
@@ -155,7 +157,7 @@ func (s *Service) GetShelfForMember(ctx context.Context, shelfID string, userID 
 
 		profile, err := user.GetUser(ctx, s.db, membership.UserID, s.usersTable)
 		if err != nil {
-			return nil, fmt.Errorf("参加者のプロフィール取得に失敗: %w", err)
+			return nil, fmt.Errorf("参加者のプロフィールの取得に失敗: %w", err)
 		}
 		if profile == nil {
 			continue
@@ -175,6 +177,7 @@ func (s *Service) GetShelfForMember(ctx context.Context, shelfID string, userID 
 	}, nil
 }
 
+// 本人の参加情報から、利用可能な本棚を一覧にする
 func (s *Service) ListShelvesForMember(ctx context.Context, userID string, limit int32, afterShelfID string) (*ShelfListResponse, error) {
 	if userID == "" {
 		return nil, ErrUnauthorized
@@ -194,6 +197,7 @@ func (s *Service) ListShelvesForMember(ctx context.Context, userID string, limit
 		response.NextCursor = &next
 	}
 
+	// 参加中で利用可能な本棚を一覧に加える
 	for _, shelfID := range shelfIDs {
 		shelf, _, err := s.getOpenShelfForMember(ctx, shelfID, userID)
 		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrShelfNotFound) {
@@ -212,7 +216,7 @@ func (s *Service) ListShelvesForMember(ctx context.Context, userID string, limit
 	return response, nil
 }
 
-// DeleteShelf はオーナーの空の本棚を利用できない状態にします。
+// オーナーが管理する空の本棚に削除日時を付ける
 func (s *Service) DeleteShelf(ctx context.Context, shelfID, userID, booksTable string) error {
 	shelf, membership, err := s.getOpenShelfForMember(ctx, shelfID, userID)
 	if err != nil {
@@ -222,6 +226,7 @@ func (s *Service) DeleteShelf(ctx context.Context, shelfID, userID, booksTable s
 		return ErrShelfOwnerRequired
 	}
 
+	// 本棚に本が残っているか確認する
 	hasBooks, err := shelfHasBooks(ctx, s.db, booksTable, shelfID)
 	if err != nil {
 		return err

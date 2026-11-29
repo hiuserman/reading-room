@@ -77,10 +77,8 @@ export default function ReadingApp({ preview = false }: { preview?: boolean }) {
             <button className={s.primary} disabled={busy} onClick={() => void signIn()}>{busy ? "移動しています…" : "登録・ログイン"}</button>
           </div>
           <p className={s.hint}>新規登録はログイン画面の「Sign up」から。</p>
-        </> : <p className={s.notice}>ログインの設定がありません。プレビューは利用できます。</p>}
+        </> : <p className={s.notice}>ログイン設定を確認してください。</p>}
       </section>
-      {!readingApiEnabled && <p className={s.availability}>読書ログの投稿・進捗記録・招待参加は未実装です。</p>}
-      <a className={s.secondary} href="/mock">見本の本棚を開く</a>
     </main>}
   </div></div>;
 }
@@ -389,8 +387,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
           onView={(view, replace) => navigate("library", shelf, view, replace)}
           onBookCount={setBookCount}
         /> : <main className={s.main}>
-          <p className={s.availability}>この環境では本の登録は無効です。</p>
-          <a className={s.secondary} href="/mock">見本の本棚を開く</a>
+          <div className={s.comingSoon} role="status">提供予定</div>
         </main>}
       </div>
       {inSettings && <main className={s.main}>
@@ -407,7 +404,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
         </section>
         <section className={s.settingsGroup}>
           <h2 className={s.sectionTitle}>招待</h2>
-          {!readingEnabled ? <p className={s.hint}>招待コードの発行は未実装です。</p> : shelf.inviteCode ? <>
+          {!readingEnabled ? <p className={s.hint}>提供予定</p> : shelf.inviteCode ? <>
             <p className={s.hint}>このコードを、一緒に読みたい人に共有できます。</p>
             <code className={s.inviteCode}>{shelf.inviteCode}</code>
             <button className={s.secondary} onClick={() => void copyInvite()}>招待コードをコピー</button>
@@ -433,7 +430,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
       </div>
       {screenError}
       {notice && <p className={s.notice} role="status">{notice}</p>}
-      {!enabled ? <section className={s.empty}><h2 className={s.sectionTitle}>本棚は準備中です</h2><a className={s.secondary} href="/mock">プレビューを見る</a></section> : <>
+      {!enabled ? <section className={s.comingSoon} role="status">提供予定</section> : <>
         <div className={s.shelfActions}>
           <button className={s.primary} disabled={loading || saving} onClick={() => navigate("create")}>＋ 本棚を作る</button>
           <button className={s.textButton} disabled={loading || saving} onClick={() => void loadShelves()}>一覧を更新</button>
@@ -448,12 +445,11 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
           </button>
         </li>)}</ul>}
         <div className={s.joinAction}>
-          {readingEnabled ? <button className={s.secondary} disabled={loading || saving} onClick={() => navigate("join")}>招待コードで参加</button> :
-            <p className={s.hint}>招待コードでの参加は未実装です。</p>}
+          <button className={s.secondary} disabled={loading || saving} onClick={() => navigate("join")}>招待コードで参加</button>
         </div>
       </>}
     </>}
-    {(screen === "create" || screen === "join") && <section className={s.panel}>
+    {screen === "join" && !readingEnabled ? <section className={s.comingSoon} role="status"><h1 ref={heading} tabIndex={-1}>提供予定</h1></section> : (screen === "create" || screen === "join") && <section className={s.panel}>
       <h1 className={s.title} ref={heading} tabIndex={-1}>{screen === "create" ? "新しい本棚" : "本棚に参加"}</h1>
       {screen === "join" && <p className={s.subtitle}>本棚を作った人から、招待コードを受け取ってください。</p>}
       {preview && screen === "join" && <p className={s.hint}>見本の招待コード：TSUZURI</p>}

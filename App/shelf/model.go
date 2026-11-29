@@ -33,11 +33,13 @@ type ShelfDetailResponse struct {
 	Role    string           `json:"role,omitempty"`
 }
 
+// 一覧に表示する本棚の最小情報を持つ
 type ShelfSummary struct {
 	ShelfID string `json:"shelfId"`
 	Name    string `json:"name"`
 }
 
+// 本棚一覧と次ページの位置を返す
 type ShelfListResponse struct {
 	Items      []ShelfSummary `json:"items"`
 	NextCursor *string        `json:"nextCursor"`

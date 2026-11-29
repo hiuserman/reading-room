@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// middlewareだけを確認するための、テスト用Verifier。
+// middlewareだけを確認するための、テスト用Verifier
 type stubVerifier struct {
 	userID string
 	err    error

@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// プロフィールAPIに必要なDBとテーブル名を保持する
 type Handler struct {
 	db        *dynamodb.Client
 	tableName string
@@ -26,8 +27,9 @@ func NewHandler(db *dynamodb.Client, tableName string) *Handler {
 	}
 }
 
+// 認証済みユーザーのプロフィールを返す
 func (h *Handler) GetMe(c *gin.Context) {
-	// 後で認証middleware作るので、userIDからcontextに入れてもらう
+	// 認証ミドルウェアが保存した本人IDを使う
 	userID := c.GetString("userID")
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{
@@ -42,11 +44,12 @@ func (h *Handler) GetMe(c *gin.Context) {
 	)
 	defer cancel()
 
+	// 本人IDでプロフィールを取得する
 	user, err := GetUser(ctx, h.db, userID, h.tableName)
 	if err != nil {
-		log.Printf("ユーザー取得に失敗: %v", err)
+		log.Printf("プロフィールの取得に失敗: %v", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error": "ユーザー情報を取得できません",
+			"error": "プロフィールを取得できませんでした",
 		})
 		return
 	}
@@ -61,6 +64,7 @@ func (h *Handler) GetMe(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
+// 表示名を検証し、認証済みユーザーのプロフィールを登録する
 func (h *Handler) CreateMe(c *gin.Context) {
 	userID := c.GetString("userID")
 	if userID == "" {
@@ -74,7 +78,7 @@ func (h *Handler) CreateMe(c *gin.Context) {
 		DisplayName string `json:"display_name"`
 	}
 
-	// 極端に大きなリクエストを読み込まないよう制限する。
+	// JSON本文の読み込みを4KiBに制限する
 	c.Request.Body = http.MaxBytesReader(
 		c.Writer,
 		c.Request.Body,
@@ -96,6 +100,7 @@ func (h *Handler) CreateMe(c *gin.Context) {
 		return
 	}
 
+	// 表示名の前後の空白を除き、文字数を数える
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
 	length := utf8.RuneCountInString(input.DisplayName)
 
@@ -118,6 +123,7 @@ func (h *Handler) CreateMe(c *gin.Context) {
 	)
 	defer cancel()
 
+	// user_idを条件にプロフィールを保存する
 	if err := CreateUser(ctx, h.db, user, h.tableName); err != nil {
 		var existsErr *types.ConditionalCheckFailedException
 
@@ -128,9 +134,9 @@ func (h *Handler) CreateMe(c *gin.Context) {
 			return
 		}
 
-		log.Printf("ユーザー登録に失敗: %v", err)
+		log.Printf("プロフィールの保存に失敗: %v", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error": "プロフィールを保存できません",
+			"error": "プロフィールを保存できませんでした",
 		})
 		return
 	}

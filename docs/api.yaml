@@ -39,9 +39,9 @@ paths:
         '200':
           description: message=Book created successfully
         '400':
-          description: JSONの読み取り失敗
+          description: error=JSONの形式が不正です
         '500':
-          description: error=Failed to create book
+          description: error=本を保存できませんでした
   /api/shelves/{shelfID}:
     parameters:
       - $ref: '#/components/parameters/ShelfID'

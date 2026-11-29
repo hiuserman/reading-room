@@ -1,5 +1,6 @@
 package book
 
+// 本のAPI応答とDynamoDB保存に使う
 type Book struct {
 	ShelfID   string   `json:"shelfId" dynamodbav:"shelfId"`
 	BookID    string   `json:"bookId" dynamodbav:"bookId"`

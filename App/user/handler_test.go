@@ -60,7 +60,7 @@ func TestCreateMeRejectsInvalidInput(t *testing.T) {
 			router := gin.New()
 			handler := NewHandler(nil, "UnusedTable")
 
-			// テスト内だけで認証済み状態を再現する。
+			// テスト内だけで認証済み状態を再現する
 			router.POST("/api/me", func(c *gin.Context) {
 				c.Set("userID", "test-user")
 				c.Next()

@@ -33,7 +33,7 @@ func CreateShelfWithOwner(ctx context.Context, db *dynamodb.Client, shelvesTable
 		return fmt.Errorf("参加情報のデータ変換に失敗: %w", err)
 	}
 
-	//本を保存
+	// 本棚本体を保存する取引項目を作る
 	putShelf := types.TransactWriteItem{
 		Put: &types.Put{
 			TableName:           aws.String(shelvesTable),
@@ -42,7 +42,7 @@ func CreateShelfWithOwner(ctx context.Context, db *dynamodb.Client, shelvesTable
 		},
 	}
 
-	//参加情報を保存する
+	// 作成者のowner参加情報を保存する取引項目を作る
 	putOwner := types.TransactWriteItem{
 		Put: &types.Put{
 			TableName:           aws.String(membersTable),
@@ -65,7 +65,7 @@ func CreateShelfWithOwner(ctx context.Context, db *dynamodb.Client, shelvesTable
 	return nil
 }
 
-// 本棚を1件取得する。削除済みの棚は利用可能な棚に含めない。
+// 本棚を1件取得し、削除日時を確認する
 func GetShelf(ctx context.Context, db *dynamodb.Client, tableName string, shelfID string) (*Shelf, error) {
 	result, err := db.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: aws.String(tableName),
@@ -130,6 +130,7 @@ func ListMemberships(ctx context.Context, db *dynamodb.Client, tableName string,
 		ConsistentRead: aws.Bool(true),
 	}
 
+	// 参加者が複数ページに分かれても全件読み取る
 	paginator := dynamodb.NewQueryPaginator(db, input)
 	members := make([]Membership, 0)
 
@@ -162,6 +163,7 @@ func ListShelfIDsByUser(ctx context.Context, db *dynamodb.Client, tableName stri
 		Limit: aws.Int32(limit),
 	}
 
+	// 続きの取得では前ページの最後のキーから再開する
 	if afterShelfID != "" {
 		input.ExclusiveStartKey = map[string]types.AttributeValue{
 			"userId":  &types.AttributeValueMemberS{Value: userID},
@@ -196,6 +198,7 @@ func ListShelfIDsByUser(ctx context.Context, db *dynamodb.Client, tableName stri
 	return shelfIDs, last.Value, nil
 }
 
+// 1件だけ数えて、棚が空かどうか確認する
 func shelfHasBooks(ctx context.Context, db *dynamodb.Client, booksTable, shelfID string) (bool, error) {
 	result, err := db.Query(ctx, &dynamodb.QueryInput{
 		TableName:              aws.String(booksTable),
@@ -213,6 +216,7 @@ func shelfHasBooks(ctx context.Context, db *dynamodb.Client, booksTable, shelfID
 	return result.Count > 0, nil
 }
 
+// owner権限と本棚の状態を再確認して削除印を付ける
 func markShelfDeleted(
 	ctx context.Context,
 	db *dynamodb.Client,
@@ -221,6 +225,7 @@ func markShelfDeleted(
 	membership *Membership,
 	deletedAt string,
 ) error {
+	// 削除直前にもownerの参加状態を条件として確認する
 	ownerCheck := types.TransactWriteItem{
 		ConditionCheck: &types.ConditionCheck{
 			TableName: aws.String(membersTable),
@@ -240,8 +245,8 @@ func markShelfDeleted(
 		},
 	}
 
-	// 本を追加する処理は booksRevision を同時に増やす。
-	// 空であることを確認した後に追加が発生したら、ここで削除を止める。
+	// 本を追加する処理は booksRevision を同時に増やす
+	// booksRevisionを条件にして、空棚の確認後に追加された本を検知する
 	condition := "attribute_exists(shelfId) AND attribute_not_exists(deletedAt)"
 	values := map[string]types.AttributeValue{
 		":deletedAt": &types.AttributeValueMemberS{Value: deletedAt},
@@ -264,6 +269,7 @@ func markShelfDeleted(
 		},
 	}
 
+	// 権限確認と削除印の更新を一つのトランザクションにする
 	_, err := db.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
 		TransactItems: []types.TransactWriteItem{ownerCheck, updateShelf},
 	})

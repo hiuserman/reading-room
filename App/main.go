@@ -18,12 +18,12 @@ import (
 )
 
 func main() {
+	// Ginのルーターを作り、全APIに共通する /api を設定する
 	router := gin.Default()
-	router.HandleMethodNotAllowed = true
-
+	router.HandleMethodNotAllowed = true // urlが存在してもhttpメソッドが違う時に 405 を返す
 	api := router.Group("/api")
 
-	// ローカル・AWSの両方で有効
+	// 認証なしで応答するヘルスチェックを登録する
 	api.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"status":  "ok",
@@ -31,10 +31,11 @@ func main() {
 		})
 	})
 
-	// 一旦本登録APIを有効にしない
+	// Lambda実行環境ではAWS_LAMBDA_RUNTIME_APIが設定される
 	isLambda := os.Getenv("AWS_LAMBDA_RUNTIME_API") != ""
 
 	if !isLambda {
+		// ローカルではDynamoDB Localと学習用の登録APIを使う
 		db := dynamodb.New(dynamodb.Options{
 			Region:       "ap-northeast-1",
 			BaseEndpoint: aws.String("http://dynamodb-local:8000"),
@@ -42,39 +43,35 @@ func main() {
 				"local", "local", "",
 			),
 		})
-
 		bookHandler := book.NewHandler(db)
 		api.POST("/shelves/:shelfID/books", bookHandler.CreateBook)
 	} else {
-		// lamda用
+		// Lambdaでは実行ロールなどからAWS SDKの設定を読み込む
 		cfg, err := config.LoadDefaultConfig(context.Background())
 		if err != nil {
-			log.Fatalf("unable to load SDK config, %v", err)
+			log.Fatalf("AWS SDKの設定を読み込めませんでした: %v", err)
 		}
 
+		// AWS SDKの設定からDynamoDBクライアントを作る
 		db := dynamodb.NewFromConfig(cfg)
 
-		tableName := os.Getenv("USERS_TABLE_NAME")
-		if tableName == "" {
-			log.Fatal("USERS_TABLE_NAME environment variable is not set")
+		// 必須のテーブル名を環境変数から取得する
+		requiredEnv := func(name string) string {
+			value := os.Getenv(name)
+			if value == "" {
+				log.Fatalf("環境変数 %s が設定されていません", name)
+			}
+			return value
 		}
 
-		shelvesTable := os.Getenv("SHELVES_TABLE_NAME")
-		membersTable := os.Getenv("MEMBERS_TABLE_NAME")
-		booksTable := os.Getenv("BOOKS_TABLE_NAME")
+		usersTable := requiredEnv("USERS_TABLE_NAME")
+		shelvesTable := requiredEnv("SHELVES_TABLE_NAME")
+		membersTable := requiredEnv("MEMBERS_TABLE_NAME")
+		booksTable := requiredEnv("BOOKS_TABLE_NAME")
 
-		if shelvesTable == "" || membersTable == "" {
-			log.Fatal("本棚のテーブル名が設定されていません")
-		}
-
-		if booksTable == "" {
-			log.Fatal("BOOKS_TABLE_NAME is not set")
-		}
-
-		// 公開鍵のキャッシュサーバ全体で共有
-		// リクエストごとに取得しない
+		// 検証器は起動時に一度作り、各リクエストで共有する
 		authCtx, cancelAuth := context.WithCancel(context.Background())
-		defer cancelAuth()
+		defer cancelAuth() // main関数抜ける前にキャンセル
 
 		verifier, err := auth.NewCognitoVerifier(
 			authCtx,
@@ -83,15 +80,16 @@ func main() {
 			os.Getenv("COGNITO_REQUIRED_SCOPE"),
 		)
 		if err != nil {
-			log.Fatalf("failed to create Cognito verifier: %v", err)
+			log.Fatalf("Cognitoのトークン検証を初期化できませんでした: %v", err)
 		}
 
-		userHandler := user.NewHandler(db, tableName)
-		shelfService := shelf.NewService(db, shelvesTable, membersTable, tableName)
+		// HTTP受付のHandlerへ、DBと本棚の業務処理を渡す
+		userHandler := user.NewHandler(db, usersTable)
+		shelfService := shelf.NewService(db, shelvesTable, membersTable, usersTable)
 		shelfHandler := shelf.NewHandler(shelfService, booksTable)
 		bookHandler := book.NewProtectedHandler(db, booksTable, shelvesTable, membersTable, shelfService)
 
-		// このグループのルートは必ず認証を通る
+		// このグループのルートはHandlerより先に認証を通る
 		protected := api.Group("")
 		protected.Use(auth.Middleware(verifier))
 
@@ -109,6 +107,6 @@ func main() {
 	log.Println("Ginサーバーをポート8080で起動します")
 
 	if err := router.Run(":8080"); err != nil {
-		log.Fatal(err)
+		log.Fatalf("Ginサーバーの起動に失敗: %v", err)
 	}
 }

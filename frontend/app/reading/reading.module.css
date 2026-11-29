@@ -213,6 +213,16 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .loading, .availability { color: var(--muted); font-size: 13px; }
 .loading { padding: 20px 0; text-align: center; }
 .availability { margin: 10px 0; }
+.comingSoon {
+  display: grid;
+  place-items: center;
+  min-height: max(280px, calc(100dvh - 300px));
+  color: var(--muted);
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+.comingSoon h1 { margin: 0; font: inherit; }
 .empty {
   padding: 28px 16px;
   border: 1px solid var(--line);
