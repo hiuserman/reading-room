@@ -1,48 +1,110 @@
 openapi: 3.0.3
 info:
   title: 共同本棚の現在の試作API
-  version: 0.1.0
-  description: 現コードの契約。将来案はrequirements.md。
+  version: 0.2.0
+  description: ローカル試作用のAPIと、Lambda用に実装した削除APIの仕様。
 servers:
   - url: http://localhost:8080
 paths:
   /api/health:
     get:
-      summary: DynamoDB疎通確認
+      summary: Go応答確認（DB疎通は確認しない）
       responses:
         '200':
-          description: 接続成功
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
+          description: status=ok, message=Hello, World!
+  /api/shelves/{shelfID}/books:
+    parameters:
+      - name: shelfID
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: UUIDで本を登録
+      description: ShelfBooksへ保存。createdAtは固定。現コードでは空タイトルも受け入れる。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                authors:
+                  type: array
+                  items:
                     type: string
-                    enum: [ok]
-        '503':
-          description: DB接続失敗
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    enum: [unavailable]
-  /api/shelvs/{shelfID}/books:
-    get:
-      deprecated: true
-      summary: 固定データを登録する試作（読取ではない）
-      description: URLのIDと本文は未使用。BooksにShelfID=shelf1、BookID=book1を保存・上書き。CORS未対応。本文はJSON文字列だがContent-Typeは未指定。
-      parameters:
-        - name: shelfID
-          in: path
-          required: true
-          schema:
-            type: string
       responses:
-        '201':
-          description: Book created successfully
+        '200':
+          description: message=Book created successfully
+        '400':
+          description: error=JSONの形式が不正です
         '500':
-          description: Failed to create book
+          description: error=本を保存できませんでした
+  /api/shelves/{shelfID}:
+    parameters:
+      - $ref: '#/components/parameters/ShelfID'
+    delete:
+      summary: 空の本棚を削除
+      description: 参加中のオーナー専用。本棚は削除時刻を記録して一覧と詳細から除外する。
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 削除完了。レスポンス本文なし。
+        '400':
+          description: 本棚IDの形式が不正
+        '401':
+          description: ログインが必要
+        '403':
+          description: 参加中のオーナーではない
+        '404':
+          description: 本棚が見つからないか削除済み
+        '409':
+          description: 本が残っている（SHELF_NOT_EMPTY）、または本棚の状態が変わった（SHELF_CHANGED）
+        '503':
+          description: 削除結果を確認できない
+  /api/shelves/{shelfID}/books/{bookID}:
+    parameters:
+      - $ref: '#/components/parameters/ShelfID'
+      - name: bookID
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      summary: 選択した本を削除
+      description: 参加中のオーナーまたは本の登録者が、対象の本を1冊削除する。
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 削除完了。レスポンス本文なし。
+        '400':
+          description: 本棚IDまたは書籍IDの形式が不正
+        '401':
+          description: ログインが必要
+        '403':
+          description: 削除権限がない
+        '404':
+          description: 本棚または本が見つからない
+        '409':
+          description: 本または本棚の状態が変わった
+        '503':
+          description: 削除結果を確認できない
+components:
+  parameters:
+    ShelfID:
+      name: shelfID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

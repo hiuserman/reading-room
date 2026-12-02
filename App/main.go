@@ -2,63 +2,111 @@ package main
 
 import (
 	"context"
-	"io"
 	"log"
 	"net/http"
-	"time"
+	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/gin-gonic/gin"
+	"github.com/hiuserman/auth"
 	"github.com/hiuserman/book"
+	"github.com/hiuserman/shelf"
+	"github.com/hiuserman/user"
 )
 
 func main() {
-	db := dynamodb.New(dynamodb.Options{
-		Region:       "ap-northeast-1",
-		BaseEndpoint: aws.String("http://dynamodb-local:8000"),
-		Credentials:  credentials.NewStaticCredentialsProvider("local", "local", ""),
+	// Ginのルーターを作り、全APIに共通する /api を設定する
+	router := gin.Default()
+	router.HandleMethodNotAllowed = true // urlが存在してもhttpメソッドが違う時に 405 を返す
+	api := router.Group("/api")
+
+	// 認証なしで応答するヘルスチェックを登録する
+	api.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"status":  "ok",
+			"message": "Hello, World!",
+		})
 	})
 
-	http.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
+	// Lambda実行環境ではAWS_LAMBDA_RUNTIME_APIが設定される
+	isLambda := os.Getenv("AWS_LAMBDA_RUNTIME_API") != ""
 
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-
-		_, err := db.ListTables(ctx, &dynamodb.ListTablesInput{Limit: aws.Int32(1)})
+	if !isLambda {
+		// ローカルではDynamoDB Localと学習用の登録APIを使う
+		db := dynamodb.New(dynamodb.Options{
+			Region:       "ap-northeast-1",
+			BaseEndpoint: aws.String("http://dynamodb-local:8000"),
+			Credentials: credentials.NewStaticCredentialsProvider(
+				"local", "local", "",
+			),
+		})
+		bookHandler := book.NewHandler(db)
+		api.POST("/shelves/:shelfID/books", bookHandler.CreateBook)
+	} else {
+		// Lambdaでは実行ロールなどからAWS SDKの設定を読み込む
+		cfg, err := config.LoadDefaultConfig(context.Background())
 		if err != nil {
-			log.Printf("DynamoDB 接続失敗: %v", err)
-			w.WriteHeader(http.StatusServiceUnavailable)
-			io.WriteString(w, `{"status":"unavailable"}`)
-			return
+			log.Fatalf("AWS SDKの設定を読み込めませんでした: %v", err)
 		}
 
-		io.WriteString(w, `{"status":"ok"}`)
-	})
+		// AWS SDKの設定からDynamoDBクライアントを作る
+		db := dynamodb.NewFromConfig(cfg)
 
-	http.HandleFunc(
-		"GET /api/shelvs/{shelfID}/books",
-		func(w http.ResponseWriter, r *http.Request) {
-			var test book.Book
-			/*err := json.NewDecoder(r.Body).Decode(&test)
-			if err != nil {
-				w.WriteHeader(http.StatusBadRequest)
-				io.WriteString(w, `{"error":"Invalid request body"}`)
-				return
-			}*/
-			test.ShelfID = "shelf1"
-			test.BookID = "book1"
-			err := book.CreateBook(test, db)
-			if err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
-				io.WriteString(w, `{"error":"Failed to create book"}`)
-				return
+		// 必須のテーブル名を環境変数から取得する
+		requiredEnv := func(name string) string {
+			value := os.Getenv(name)
+			if value == "" {
+				log.Fatalf("環境変数 %s が設定されていません", name)
 			}
-			w.WriteHeader(http.StatusCreated)
-			io.WriteString(w, `{"message":"Book created successfully"}`)
-		})
-	log.Fatal(http.ListenAndServe(":8080", nil))
+			return value
+		}
+
+		usersTable := requiredEnv("USERS_TABLE_NAME")
+		shelvesTable := requiredEnv("SHELVES_TABLE_NAME")
+		membersTable := requiredEnv("MEMBERS_TABLE_NAME")
+		booksTable := requiredEnv("BOOKS_TABLE_NAME")
+
+		// 検証器は起動時に一度作り、各リクエストで共有する
+		authCtx, cancelAuth := context.WithCancel(context.Background())
+		defer cancelAuth() // main関数抜ける前にキャンセル
+
+		verifier, err := auth.NewCognitoVerifier(
+			authCtx,
+			os.Getenv("COGNITO_ISSUER"),
+			os.Getenv("COGNITO_CLIENT_ID"),
+			os.Getenv("COGNITO_REQUIRED_SCOPE"),
+		)
+		if err != nil {
+			log.Fatalf("Cognitoのトークン検証を初期化できませんでした: %v", err)
+		}
+
+		// HTTP受付のHandlerへ、DBと本棚の業務処理を渡す
+		userHandler := user.NewHandler(db, usersTable)
+		shelfService := shelf.NewService(db, shelvesTable, membersTable, usersTable)
+		shelfHandler := shelf.NewHandler(shelfService, booksTable)
+		bookHandler := book.NewProtectedHandler(db, booksTable, shelvesTable, membersTable, shelfService)
+
+		// このグループのルートはHandlerより先に認証を通る
+		protected := api.Group("")
+		protected.Use(auth.Middleware(verifier))
+
+		protected.GET("/me", userHandler.GetMe)
+		protected.POST("/me", userHandler.CreateMe)
+		protected.POST("/shelves", shelfHandler.CreateShelf)
+		protected.GET("/shelves/:shelfId", shelfHandler.GetShelf)
+		protected.DELETE("/shelves/:shelfId", shelfHandler.DeleteShelf)
+		protected.GET("/shelves", shelfHandler.ListShelves)
+		protected.POST("/shelves/:shelfId/books", bookHandler.CreateShelfBook)
+		protected.GET("/shelves/:shelfId/books", bookHandler.ListBooks)
+		protected.DELETE("/shelves/:shelfId/books/:bookId", bookHandler.DeleteBook)
+	}
+
+	log.Println("Ginサーバーをポート8080で起動します")
+
+	if err := router.Run(":8080"); err != nil {
+		log.Fatalf("Ginサーバーの起動に失敗: %v", err)
+	}
 }

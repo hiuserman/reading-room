@@ -17,6 +17,21 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
+      - name: Package Lambda
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/bootstrap .
+          chmod 755 dist/bootstrap
+          (cd dist && zip -q backend.zip bootstrap)
+
+      - name: Save Lambda package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-lambda
+          path: App/dist/backend.zip
+          if-no-files-found: error
+          retention-days: 1
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -31,4 +46,82 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run build
+      - name: Build the public site
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://6n9n6qs6dg.execute-api.ap-northeast-1.amazonaws.com
+          NEXT_PUBLIC_COGNITO_AUTHORITY: https://cognito-idp.ap-northeast-1.amazonaws.com/ap-northeast-1_DnfSU4keN
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: 6sdjvjg49mcub98ndke4vh1vts
+          NEXT_PUBLIC_COGNITO_DOMAIN: https://reading-room-ap-northeast-1-dnfsu4ken.auth.ap-northeast-1.amazoncognito.com
+          NEXT_PUBLIC_SHELVES_API_ENABLED: "true"
+          NEXT_PUBLIC_BOOKS_API_ENABLED: "true"
+          NEXT_PUBLIC_DELETE_API_ENABLED: "true"
+          NEXT_PUBLIC_READING_API_ENABLED: "false"
+      - name: Save the static site for deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-site
+          path: frontend/out/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-backend:
+    name: Deploy Go API to Lambda
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download Lambda package
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-lambda
+          path: dist
+
+      - name: Authenticate to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::891377195060:role/reading-room-backend-deploy
+          aws-region: ap-northeast-1
+
+      - name: Update Lambda code
+        run: |
+          aws lambda update-function-code \
+            --function-name reading-room-health \
+            --zip-file fileb://dist/backend.zip
+          aws lambda wait function-updated \
+            --function-name reading-room-health
+
+      - name: Check public API
+        run: curl --fail --silent --show-error https://6n9n6qs6dg.execute-api.ap-northeast-1.amazonaws.com/api/health
+
+  deploy-frontend:
+    name: Deploy frontend to S3 and CloudFront
+    needs: [backend, frontend, deploy-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the tested site
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-site
+          path: out
+      - name: Authenticate to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::891377195060:role/reading-room-frontend-deploy
+          aws-region: ap-northeast-1
+      - name: Upload static files
+        run: aws s3 sync out/ s3://reading-room-web-514c7a3cbd15a803ecd0a1ff18/ --delete --only-show-errors
+      - name: Keep direct links to static pages working
+        run: |
+          aws s3 cp out/mock.html s3://reading-room-web-514c7a3cbd15a803ecd0a1ff18/mock --content-type text/html --cache-control no-cache --only-show-errors
+          aws s3 cp out/dev.html s3://reading-room-web-514c7a3cbd15a803ecd0a1ff18/dev --content-type text/html --cache-control no-cache --only-show-errors
+      - name: Refresh CloudFront cache
+        run: aws cloudfront create-invalidation --distribution-id E2TRVGVTFL9PJI --paths '/*'
