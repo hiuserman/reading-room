@@ -117,6 +117,10 @@ resource "aws_lambda_function" "api" {
   filename         = data.archive_file.backend.output_path
   source_code_hash = data.archive_file.backend.output_base64sha256
 
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+
   memory_size = 256
   timeout     = 10
 
