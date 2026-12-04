@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { ApiError, deleteApiEnabled, type api, type Book, type Page, type Post, type PostInput, type Profile, type ReadingRecord, type ReadingStatus, type ShelfDetail } from "../../lib/reading-api";
 import { login } from "../auth/session";
 import DeleteConfirmation from "./delete-confirmation";
+import ShareDialog from "./share-dialog";
 import s from "./reading.module.css";
 
 type Tab = "feed" | "write" | "books";
@@ -18,9 +19,9 @@ type Props = {
   onView: (view: Tab | "add", replace?: boolean) => void;
   onBookCount: (count: number | null) => void;
 };
-type Draft = { bookId: string; status: ReadingStatus; page: string; comment: string; spoiler: boolean; version: number };
+type Draft = { bookId: string; status: ReadingStatus; comment: string; spoiler: boolean; version: number };
 type Attempt = { key: string; input: PostInput };
-const blank: Draft = { bookId: "", status: "reading", page: "", comment: "", spoiler: false, version: 0 };
+const blank: Draft = { bookId: "", status: "reading", comment: "", spoiler: false, version: 0 };
 const labels: Record<ReadingStatus, string> = { reading: "読書中", paused: "サボり中", finished: "読了" };
 const length = (value: string) => Array.from(value).length;
 const message = (error: unknown) => error instanceof ApiError ? error.message : "通信を完了できませんでした。時間をおいてもう一度お試しください。";
@@ -39,7 +40,7 @@ function Cover({ book, small = false }: { book: Pick<Book, "bookId" | "title" | 
   </div>;
 }
 
-function PostCard({ post, own }: { post: Post; own: boolean }) {
+function PostCard({ post, own, onShare }: { post: Post; own: boolean; onShare: () => void }) {
   const [revealed, setRevealed] = useState(false);
   const date = new Date(post.createdAt);
   return <article className={s.postCard} aria-label={`${post.user.displayName}の読書記録`}>
@@ -56,9 +57,10 @@ function PostCard({ post, own }: { post: Post; own: boolean }) {
         </div>
       </div>
       <time className={s.postTime} dateTime={post.createdAt}>{date.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>
-      <p className={s.progress}><span className={s.statusDot} />{labels[post.status]}{post.currentPage !== null && <span> · {post.currentPage}ページ</span>}</p>
+      <p className={s.progress}><span className={s.statusDot} />{labels[post.status]}</p>
       {post.containsSpoiler && post.comment ? <><button className={s.spoilerButton} type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? "ひとことを隠す −" : "ネタバレを含むひとこと ＋"}</button>{revealed && <p className={s.comment}>{post.comment}</p>}</> : post.comment && <p className={s.comment}>{post.comment}</p>}
     </div>
+    {own && <div className={s.postActions}><button className={s.secondary} type="button" onClick={onShare} aria-label={`「${post.book.title}」の読書状況を共有`}>共有</button></div>}
   </article>;
 }
 
@@ -81,13 +83,14 @@ function restore(value: string | null): { draft: Draft; attempt: Attempt | null 
     if (!value) return null;
     const saved = JSON.parse(value);
     const d = saved.draft;
-    if (!d || typeof d.bookId !== "string" || !Object.hasOwn(labels, d.status) || typeof d.page !== "string" || typeof d.comment !== "string" || typeof d.spoiler !== "boolean" || !Number.isSafeInteger(d.version) || d.version < 0) return null;
+    if (!d || typeof d.bookId !== "string" || !Object.hasOwn(labels, d.status) || typeof d.comment !== "string" || typeof d.spoiler !== "boolean" || !Number.isSafeInteger(d.version) || d.version < 0) return null;
     const a = saved.attempt;
     if (a) {
       const i = a.input;
-      if (typeof a.key !== "string" || !a.key || !i || typeof i.bookId !== "string" || !Object.hasOwn(labels, i.status) || typeof i.comment !== "string" || typeof i.containsSpoiler !== "boolean" || !Number.isSafeInteger(i.expectedVersion) || i.expectedVersion < 0 || !(i.currentPage === null || (Number.isInteger(i.currentPage) && i.currentPage >= 0 && i.currentPage <= 2147483647))) return null;
+      if (typeof a.key !== "string" || !a.key || !i || typeof i.bookId !== "string" || !Object.hasOwn(labels, i.status) || typeof i.comment !== "string" || typeof i.containsSpoiler !== "boolean" || !Number.isSafeInteger(i.expectedVersion) || i.expectedVersion < 0 || Object.keys(i).some(key => !["bookId", "status", "comment", "containsSpoiler", "expectedVersion"].includes(key))) return null;
     }
-    return { draft: d, attempt: a ?? null };
+    const draft: Draft = { bookId: d.bookId, status: d.status, comment: d.comment, spoiler: d.spoiler, version: d.version };
+    return { draft, attempt: a ?? null };
   } catch { return null; }
 }
 
@@ -114,6 +117,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
   const [bookBusy, setBookBusy] = useState(false);
   const [bookUncertain, setBookUncertain] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
+  const [shareTarget, setShareTarget] = useState<Post | null>(null);
   const [unverifiedDeletion, setUnverifiedDeletion] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -163,7 +167,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
         if (deletedId && previous.bookId === deletedId && !stillListed) return blank;
         if (previous.bookId || !allBooks.length) return previous;
         const first = allBooks[0]; const record = allReading.find(value => value.bookId === first.bookId);
-        return { ...previous, bookId: first.bookId, status: record?.status ?? "reading", page: record?.currentPage?.toString() ?? "", version: record?.version ?? 0 };
+        return { ...previous, bookId: first.bookId, status: record?.status ?? "reading", version: record?.version ?? 0 };
       });
     } catch (err) {
       if (!mounted.current || request.current !== controller || controller.signal.aborted) return;
@@ -196,7 +200,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
   function selectBook(id: string) {
     if (attempt || posting || conflict) return;
     const record = records.find(item => item.bookId === id);
-    setDraft(previous => ({ ...previous, bookId: id, status: record?.status ?? "reading", page: record?.currentPage?.toString() ?? "", version: record?.version ?? 0 }));
+    setDraft(previous => ({ ...previous, bookId: id, status: record?.status ?? "reading", version: record?.version ?? 0 }));
   }
   function writeBook(id: string) { selectBook(id); navigate("write"); }
   function showError(err: unknown) { setError(message(err)); setErrorStatus(err instanceof ApiError ? err.status : 0); if (err instanceof ApiError && err.status === 403) { setBooks([]); setPosts([]); setRecords([]); setLoaded(false); } }
@@ -204,9 +208,8 @@ export default function Library({ client, profile, shelf, preview, readingEnable
   async function submitPost(event?: FormEvent) {
     event?.preventDefault();
     if (!readingEnabled || postLock.current || conflict || !loaded) return;
-    const currentPage = draft.page.trim() === "" ? null : Number(draft.page);
-    if (!attempt && (!books.some(book => book.bookId === draft.bookId) || currentPage !== null && (!Number.isInteger(currentPage) || currentPage < 0 || currentPage > 2147483647) || length(draft.comment) > 200)) { setError("本を選び、ページは0以上の整数、ひとことは200文字以内で入力してください。"); return; }
-    const sent = attempt ?? { key: crypto.randomUUID(), input: { bookId: draft.bookId, status: draft.status, currentPage, comment: draft.comment.trim(), containsSpoiler: draft.spoiler && draft.comment.trim() !== "", expectedVersion: draft.version } };
+    if (!attempt && (!books.some(book => book.bookId === draft.bookId) || length(draft.comment) > 200)) { setError("本を選び、ひとことは200文字以内で入力してください。"); return; }
+    const sent = attempt ?? { key: crypto.randomUUID(), input: { bookId: draft.bookId, status: draft.status, comment: draft.comment.trim(), containsSpoiler: draft.spoiler && draft.comment.trim() !== "", expectedVersion: draft.version } };
     postLock.current = true; setPosting(true); setAttempt(sent); setError(""); setErrorStatus(0);
     // Persist before the network request; a navigation can happen before React's effect.
     if (!preview) { try { sessionStorage.setItem(storageKey, JSON.stringify({ draft, attempt: sent })); } catch { /* Optional draft storage. */ } }
@@ -236,7 +239,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       if (!mounted.current) return;
       const record = latest.find(value => value.bookId === draft.bookId && value.userId === profile.user_id);
       setRecords(latest); setDraft(previous => ({ ...previous, version: record?.version ?? 0 }));
-      setConflict(false); setError(""); setErrorStatus(0); setNotice(`最新の記録は${record ? `${labels[record.status]}・${record.currentPage === null ? "ページ未設定" : `${record.currentPage}ページ`}` : "未記録"}です。入力内容を確認して、あらためて記録してください。`);
+      setConflict(false); setError(""); setErrorStatus(0); setNotice(`最新の記録は${record ? labels[record.status] : "未記録"}です。入力内容を確認して、あらためて記録してください。`);
     } catch (err) { if (mounted.current) showError(err); }
     finally { postLock.current = false; if (mounted.current) setPosting(false); }
   }
@@ -333,14 +336,13 @@ export default function Library({ client, profile, shelf, preview, readingEnable
     {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}
     {!readingEnabled && (tab === "feed" || tab === "write") && <section className={s.comingSoon} role="status">提供予定</section>}
     {readingEnabled && !unavailable && tab === "feed" && <>
-      <div className={s.feed}>{posts.map(post => <PostCard key={post.postId} post={post} own={post.userId === profile.user_id} />)}</div>
+      <div className={s.feed}>{posts.map(post => <PostCard key={post.postId} post={post} own={post.userId === profile.user_id} onShare={() => setShareTarget(post)} />)}</div>
       {!posts.length && <div className={s.empty}><h2>まだ読書ログがありません</h2><button className={s.primary} onClick={() => books.length ? navigate("write") : openBookForm()}>{books.length ? "記録する" : "本を追加する"}</button></div>}
     </>}
     {readingEnabled && !unavailable && tab === "write" && <section className={s.compose}>
       {!books.length ? <div className={s.empty}><h2>記録する本を追加してください</h2><button className={s.primary} onClick={openBookForm}>本を追加する</button></div> : <form className={s.form} onSubmit={submitPost} noValidate>
         <div className={s.selectedBook}>{selected && <Cover book={selected} small />}<label className={s.field}>記録する本<select value={draft.bookId} disabled={locked} onChange={event => selectBook(event.target.value)}>{!selected && <option value="">本を選んでください</option>}{books.map(book => <option value={book.bookId} key={book.bookId}>{book.title}</option>)}</select><span className={s.hint}>{selected?.authors.join("・") || "著者未設定"}</span></label></div>
         <fieldset className={s.field} disabled={locked}><legend>いまの状態</legend><div className={s.statusOptions}>{(Object.keys(labels) as ReadingStatus[]).map(value => <label className={`${s.statusOption} ${draft.status === value ? s.statusSelected : ""}`} key={value}><input type="radio" name="reading-status" value={value} checked={draft.status === value} onChange={() => setDraft(previous => ({ ...previous, status: value }))} />{labels[value]}</label>)}</div></fieldset>
-        <label className={s.field}>現在のページ <small>任意</small><input type="number" inputMode="numeric" min="0" max="2147483647" step="1" value={draft.page} disabled={locked} onChange={event => setDraft(previous => ({ ...previous, page: event.target.value }))} placeholder="例：120" /><span className={s.hint}>空欄のままでも記録できます。</span></label>
         <label className={s.field}>ひとこと <small>任意</small><textarea rows={4} value={draft.comment} disabled={locked} onChange={event => setDraft(previous => ({ ...previous, comment: event.target.value }))} placeholder="あと一章だけ、のつもりだった。" aria-describedby="comment-count" /><span id="comment-count" className={s.characterCount}>{length(draft.comment)} / 200文字</span></label>
         <label className={s.checkbox}><input type="checkbox" checked={draft.spoiler} disabled={locked} onChange={event => setDraft(previous => ({ ...previous, spoiler: event.target.checked }))} /><span>ネタバレを含む<small>ひとことは、開くまで表示しません。</small></span></label>
         {attempt && !posting && <p className={s.hint}>保存結果が未確認です。同じ内容で再送して確認します。二重の記録にはしません。</p>}
@@ -405,6 +407,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       onCancel={() => setDeleteTarget(null)}
       onConfirm={() => void deleteBook()}
     />}
+    {shareTarget && <ShareDialog post={shareTarget} preview={preview} onClose={() => setShareTarget(null)} />}
   </main>
     {showTabs && <nav ref={menu} className={s.tabs} aria-label="本棚のメニュー">
       {([{ id: "feed", label: "ログ" }, { id: "write", label: "記録" }, { id: "books", label: "本棚" }] as const).map(item =>

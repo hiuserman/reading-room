@@ -1,5 +1,23 @@
 # 実装状況
 
+## 読書テーブルのTerraform定義（2026-12-05、ローカルブランチ）
+
+- ReadingRecords（shelfId＋userBookId）とReadingPosts（shelfId＋postKey）の定義、Lambdaのテーブル名環境変数、読み書き用IAM権限をAWSへ適用した。適用後のTerraform planは差分なし。公開health APIも200で応答した。Goのルート登録はまだ行っていない。
+- Goの`App/record`は投稿と最新状態の保存処理を実装中。RequestDedupによる再送防止と読書APIの公開は未実装。
+- RequestDedup（scopeKey＋requestId）をAWSへ作成し、Lambdaのテーブル名と読み書き権限を追加した。API GatewayのCORSにIdempotency-Keyを追加し、公開元からのプリフライト204、health 200、Terraform差分なしを確認した。
+- GitHub Actions用ロールのTerraform信頼条件を、AWS上の既存設定と同じ数値ID付きOIDC `sub` に合わせた。ロール本体のAWS側変更は発生していない。
+
+## 読書記録の設計変更（2026-12-05、ローカルブランチ）
+
+- 提出版の読書記録から現在ページを除外。記録する内容は本・読書状態・ひとこと・ネタバレ指定とする。フロントの入力、モック、共有カード、提出用ER図とAPI目標契約を更新した。
+- Goの`App/record/model.go`からも`CurrentPage`を除外済み。読書APIはまだ公開していない。
+
+## 共有スナップショットの暫定版（2026-12-02、ローカルブランチ）
+
+- `codex/reading-share-preview` で本人の読書ログに共有操作を追加。タイトル・状態だけをURLに含め、ログインなしの静的ページで表示する。ひとこと・本人IDは含めない。
+- `/mock` では共有導線を見本データで試せる。公開版の読書APIは引き続き無効で、記録API・記録用テーブル・AWSへの配信は未実施。
+- 共有リンクは作成時点のスナップショットで、DB上の最新状態との同期やサーバーによる内容の証明は行わない。
+
 ## 本棚の画面導線（2026-11-29）
 
 - 本棚一覧の上部から作成でき、作成後はその棚の本の一覧を開く。本棚の上部に「本棚一覧」と「本棚の設定」を表示する。

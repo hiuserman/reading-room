@@ -53,19 +53,19 @@ type Book = {
 };
 type ReadingRecord = {
   shelfId: string; bookId: string; userId: string; status: ReadingStatus;
-  currentPage: number | null; updatedAt: string; finishedAt: string | null;
+  updatedAt: string; finishedAt: string | null;
   version: number;
 };
 type Post = {
   shelfId: string; postId: string; bookId: string; userId: string;
-  status: ReadingStatus; currentPage: number | null; comment: string;
+  status: ReadingStatus; comment: string;
   containsSpoiler: boolean; createdAt: string;
   book: { bookId: string; title: string; authors: string[]; coverUrl: string | null };
   user: Member;
 };
 type Page<T> = { items: T[]; nextCursor: string | null };
 type PostInput = {
-  bookId: string; status: ReadingStatus; currentPage: number | null;
+  bookId: string; status: ReadingStatus;
   comment: string; containsSpoiler: boolean; expectedVersion: number;
 };
 ```
@@ -73,9 +73,9 @@ type PostInput = {
 - 日時はUTCのRFC3339。nullの項目を省略しない。空の一覧は`items: []`、終端は`nextCursor: null`。
 - 古い本の追加者が分からなければ`addedBy: null`。書影なしは`coverUrl: null`。作者なしは`authors: []`。
 - ID・本人・投稿日時はサーバーで生成・決定します。投稿一覧には本・投稿者の表示情報をGoが付加します。
-- 最新状態は本人／本ごと。投稿は当時の状態・ページを保存し、過去投稿を後から書き換えません。
+- 最新状態は本人／本ごと。投稿は当時の状態を保存し、過去投稿を後から書き換えません。
 - `finishedAt`は最後の読了実績で、再読中に戻しても保持します。読了実績を直近6投稿だけから計算しません。
-- ページはnullまたは0〜2147483647の整数、状態は上記3種、ひとことは200 Unicodeコードポイント以内。入力上限はGoでも検証します。
+- 状態は上記3種、ひとことは200 Unicodeコードポイント以内。入力上限はGoでも検証します。現在ページは入力・応答に含めません。
 - 同じ操作の再送は同じIdempotency-Key・同じPostInput。競合時409。投稿・最新状態・再送判定用レコードは既存設計のトランザクションで保存します。
 - ShelfBooksの実際のキーを確認してQueryを使用し、cursorを別棚のアクセスに悪用できないようGoで検証します。
 

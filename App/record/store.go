@@ -1,0 +1,127 @@
+package record
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/hiuserman/book"
+)
+
+// 読書状態を取得
+func GetReadingRecord(ctx context.Context, db *dynamodb.Client, tableName, shelfID, userID, bookID string) (*ReadingRecord, error) {
+	result, err := db.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(tableName),
+		Key: map[string]types.AttributeValue{
+			"shelfId":    &types.AttributeValueMemberS{Value: shelfID},
+			"userBookId": &types.AttributeValueMemberS{Value: userID + "#" + bookID},
+		},
+		ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("読書状態の取得に失敗: %w", err)
+	}
+	if len(result.Item) == 0 {
+		return nil, nil
+	}
+
+	var record ReadingRecord
+	if err := attributevalue.UnmarshalMap(result.Item, &record); err != nil {
+		return nil, fmt.Errorf("読書状態のデータ変換に失敗: %w", err)
+	}
+	return &record, nil
+}
+
+// 読書履歴と投稿を保存する
+func SavePostAndRecord(ctx context.Context, db *dynamodb.Client, postsTable, recordsTable string, post PostItem, record ReadingRecord, expectedVersion int64) error {
+	postItem, err := attributevalue.MarshalMap(post)
+	if err != nil {
+		return fmt.Errorf("投稿のデータ変換に失敗: %w", err)
+	}
+	recordItem, err := attributevalue.MarshalMap(record)
+	if err != nil {
+		return fmt.Errorf("読書状態のデータ変換に失敗: %w", err)
+	}
+
+	condition := "attribute_not_exists(userBookId)"
+	var names map[string]string
+	var values map[string]types.AttributeValue
+
+	if expectedVersion > 0 {
+		condition = "#version = :expectedVersion"
+		names = map[string]string{"#version": "version"}
+		values = map[string]types.AttributeValue{
+			":expectedVersion": &types.AttributeValueMemberN{Value: fmt.Sprint(expectedVersion)},
+		}
+	}
+
+	_, err = db.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: []types.TransactWriteItem{
+			{Put: &types.Put{
+				TableName:           aws.String(postsTable),
+				Item:                postItem,
+				ConditionExpression: aws.String("attribute_not_exists(postKey)"),
+			}},
+			{Put: &types.Put{
+				TableName:                 aws.String(recordsTable),
+				Item:                      recordItem,
+				ConditionExpression:       aws.String(condition),
+				ExpressionAttributeNames:  names,
+				ExpressionAttributeValues: values,
+			}},
+		},
+	})
+	if err != nil {
+		if isRecordWriteConflict(err) {
+			return fmt.Errorf("%w: %w", ErrRecordConflict, err)
+		}
+		return fmt.Errorf("読書状態と投稿の保存に失敗: %w", err)
+	}
+	return nil
+}
+
+// 条件不一致と同時更新の競合を判定する
+func isRecordWriteConflict(err error) bool {
+	var conflict *types.TransactionConflictException
+	if errors.As(err, &conflict) {
+		return true
+	}
+	var canceled *types.TransactionCanceledException
+	if errors.As(err, &canceled) {
+		for _, reason := range canceled.CancellationReasons {
+			switch aws.ToString(reason.Code) {
+			case "ConditionalCheckFailed", "TransactionConflict":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// 投稿対象の本を取得
+func GetShelfBook(ctx context.Context, db *dynamodb.Client, tableName, shelfID, bookID string) (*book.Book, error) {
+	result, err := db.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(tableName),
+		Key: map[string]types.AttributeValue{
+			"shelfId": &types.AttributeValueMemberS{Value: shelfID},
+			"bookId":  &types.AttributeValueMemberS{Value: bookID},
+		},
+		ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("本の取得に失敗: %w", err)
+	}
+	if len(result.Item) == 0 {
+		return nil, nil
+	}
+
+	var found book.Book
+	if err := attributevalue.UnmarshalMap(result.Item, &found); err != nil {
+		return nil, fmt.Errorf("本のデータ変換に失敗: %w", err)
+	}
+	return &found, nil
+}
