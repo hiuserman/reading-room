@@ -20,15 +20,17 @@ export type Post = {
   book: Pick<Book, "bookId" | "title" | "authors" | "coverUrl">;
   user: Member;
 };
+export type SavedPost = Omit<Post, "book" | "user">;
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type PostInput = {
   bookId: string; status: ReadingStatus;
   comment: string; containsSpoiler: boolean; expectedVersion: number;
 };
-export type CreatePostResult = { post: Post; readingRecord: ReadingRecord };
+export type CreatePostResult = { post: SavedPost; readingRecord: ReadingRecord };
 
 // Build-time switches let the shelf routes ship before the remaining APIs.
 export const readingApiEnabled = process.env.NEXT_PUBLIC_READING_API_ENABLED === "true";
+export const recordApiEnabled = readingApiEnabled || process.env.NEXT_PUBLIC_RECORD_API_ENABLED === "true";
 export const booksApiEnabled = readingApiEnabled || process.env.NEXT_PUBLIC_BOOKS_API_ENABLED === "true";
 export const shelvesApiEnabled = booksApiEnabled || process.env.NEXT_PUBLIC_SHELVES_API_ENABLED === "true";
 export const deleteApiEnabled = process.env.NEXT_PUBLIC_DELETE_API_ENABLED === "true";
@@ -60,7 +62,8 @@ const bookSummaryGuard = (value: unknown): value is Post["book"] => object(value
 const bookGuard = (value: unknown): value is Book => object(value) && nonempty(value.shelfId) && nullableText(value.addedBy) && date(value.createdAt) && bookSummaryGuard(value);
 const recordGuard = (value: unknown): value is ReadingRecord => object(value) && nonempty(value.shelfId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && date(value.updatedAt) && (value.finishedAt === null || date(value.finishedAt)) && version(value.version);
 const postGuard = (value: unknown): value is Post => object(value) && nonempty(value.shelfId) && nonempty(value.postId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && text(value.comment) && typeof value.containsSpoiler === "boolean" && date(value.createdAt) && bookSummaryGuard(value.book) && memberGuard(value.user) && value.bookId === value.book.bookId && value.userId === value.user.userId;
-const createPostGuard = (value: unknown): value is CreatePostResult => object(value) && postGuard(value.post) && recordGuard(value.readingRecord) && value.post.shelfId === value.readingRecord.shelfId && value.post.bookId === value.readingRecord.bookId && value.post.userId === value.readingRecord.userId;
+const savedPostGuard = (value: unknown): value is SavedPost => object(value) && nonempty(value.shelfId) && nonempty(value.postId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && text(value.comment) && typeof value.containsSpoiler === "boolean" && date(value.createdAt);
+const createPostGuard = (value: unknown): value is CreatePostResult => object(value) && savedPostGuard(value.post) && recordGuard(value.readingRecord) && value.post.shelfId === value.readingRecord.shelfId && value.post.bookId === value.readingRecord.bookId && value.post.userId === value.readingRecord.userId;
 function pageGuard<T>(itemGuard: Guard<T>): Guard<Page<T>> {
   return (value): value is Page<T> => object(value) && Array.isArray(value.items) && value.items.every(itemGuard) && (value.nextCursor === null || nonempty(value.nextCursor));
 }
@@ -91,7 +94,7 @@ type RequestOptions = {
   body?: unknown;
   signal?: AbortSignal;
   idempotencyKey?: string;
-  feature?: "shelves" | "books" | "reading" | "delete";
+  feature?: "shelves" | "books" | "reading" | "record" | "delete";
 };
 async function request<T>(path: string, guard: Guard<T>, options: RequestOptions = {}): Promise<T> {
   if (options.feature === "shelves" && !shelvesApiEnabled) {
@@ -101,6 +104,9 @@ async function request<T>(path: string, guard: Guard<T>, options: RequestOptions
     throw new ApiError(501, "FEATURE_UNAVAILABLE", "本の登録・一覧は準備中です。");
   }
   if (options.feature === "reading" && !readingApiEnabled) {
+    throw new ApiError(501, "FEATURE_UNAVAILABLE", "この機能は準備中です。");
+  }
+  if (options.feature === "record" && !recordApiEnabled) {
     throw new ApiError(501, "FEATURE_UNAVAILABLE", "この機能は準備中です。");
   }
   if (options.feature === "delete" && !deleteApiEnabled) {
@@ -159,6 +165,6 @@ export const api = {
   createBook: (id: string, input: { title: string; authors: string[] }) => request(`${shelfPath(id)}/books`, bookGuard, { feature: "books", method: "POST", body: input }),
   deleteBook: async (id: string, bookId: string) => { await request(`${shelfPath(id)}/books/${encodeURIComponent(bookId)}`, noContent, { feature: "delete", method: "DELETE" }); },
   listPosts: (id: string, cursor?: string | null, signal?: AbortSignal) => request(pagePath(`${shelfPath(id)}/posts`, 6, cursor), pageGuard(postGuard), { feature: "reading", signal }),
-  listReading: (id: string, cursor?: string | null, signal?: AbortSignal) => request(pagePath(`${shelfPath(id)}/reading`, 30, cursor), pageGuard(recordGuard), { feature: "reading", signal }),
-  createPost: (id: string, input: PostInput, idempotencyKey: string) => request(`${shelfPath(id)}/posts`, createPostGuard, { feature: "reading", method: "POST", body: input, idempotencyKey }),
+  listReading: (id: string, cursor?: string | null, signal?: AbortSignal) => request(pagePath(`${shelfPath(id)}/reading`, 30, cursor), pageGuard(recordGuard), { feature: "record", signal }),
+  createPost: (id: string, input: PostInput, idempotencyKey: string) => request(`${shelfPath(id)}/posts`, createPostGuard, { feature: "record", method: "POST", body: input, idempotencyKey }),
 };

@@ -8,9 +8,10 @@ const labels = { reading: "読書中", paused: "サボり中", finished: "読了
 
 export default function ShareView() {
   const [snapshot, setSnapshot] = useState<ShareSnapshot | null | undefined>(undefined);
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
-    const read = () => setSnapshot(readShareSnapshot(window.location.hash));
+    const read = () => { setSnapshot(readShareSnapshot(window.location.hash)); setRevealed(false); };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -29,14 +30,21 @@ export default function ShareView() {
         </> : <>
           {snapshot.preview && <p className={s.sharedSample}>見本データの共有カード</p>}
           <h1 className={s.title}>読書の記録</h1>
-          <article className={s.sharedCard} aria-label="共有された読書状況">
-            <div className={s.sharedCover} aria-hidden="true"><span>{snapshot.title}</span></div>
-            <div className={s.sharedBook}>
-              <h2>{snapshot.title}</h2>
-              <p>{labels[snapshot.status]}</p>
+          <article className={s.sharedPost} aria-label="共有された読書の記録">
+            <div className={s.sharedCard}>
+              <div className={s.sharedCover} aria-hidden="true"><span>{snapshot.title}</span></div>
+              <div className={s.sharedBook}>
+                <h2>{snapshot.title}</h2>
+                <p>{labels[snapshot.status]}</p>
+              </div>
             </div>
+            {snapshot.createdAt && <time className={s.sharedTime} dateTime={snapshot.createdAt}>{new Date(snapshot.createdAt).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>}
+            {snapshot.comment && (snapshot.containsSpoiler ? <>
+              <button className={s.spoilerButton} type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? "ひとことを隠す −" : "ネタバレを含むひとことを表示 ＋"}</button>
+              {revealed && <p className={s.sharedComment}>{snapshot.comment}</p>}
+            </> : <p className={s.sharedComment}>{snapshot.comment}</p>)}
           </article>
-          <p className={s.sharedNote}>共有された時点の読書状況です。最新の記録とは連動しません。</p>
+          <p className={s.sharedNote}>共有された時点の内容です。最新の記録とは連動せず、サーバーによる投稿内容の証明は行いません。</p>
           <a className={s.secondary} href="/">Tsuzuriを開く</a>
         </>}
       </main>

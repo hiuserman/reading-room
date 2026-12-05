@@ -8,7 +8,7 @@
 
 起動はルートで `docker compose up -d --build`。http://localhost:3000/mock で見本を確認。
 
-実装済みAPIはGET/POST `/api/me`。本棚・本・投稿APIの接続先と入力出力は `../docs/frontend-api-handoff.md` に記載。GoとAWSで実装・権限確認が終わってから `NEXT_PUBLIC_READING_API_ENABLED=true` を指定して再ビルドする。
+本棚・本・投稿APIの接続先と入力出力は `../docs/frontend-api-handoff.md` に記載。`NEXT_PUBLIC_RECORD_API_ENABLED=true` で投稿保存と本人の読書状態取得を接続し、投稿直後に共有URLを作れる。投稿一覧APIが公開されたら `NEXT_PUBLIC_READING_API_ENABLED=true` を指定して再ビルドする。
 
 Next.jsは静的出力。API URLと認証設定はビルド時に埋め込む。公開ビルドではComposeのlocalhost用API URLを上書きする。
 

@@ -22,6 +22,7 @@
 .stage button { width: auto; min-height: 44px; font: inherit; color: inherit; }
 .stage button:disabled { cursor: not-allowed; opacity: .55; }
 .stage :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.stage [tabindex="-1"]:focus { outline: none; }
 .stage :is(h1, h2, h3, p) { margin-top: 0; overflow-wrap: anywhere; }
 .stage svg { flex-shrink: 0; vertical-align: middle; }
 .stage a { color: inherit; }
@@ -81,7 +82,7 @@
 .hint { margin: 0; font-weight: 400; }
 .hero { display: grid; gap: 12px; margin-top: clamp(16px, 7vh, 64px); }
 .hero .title, .hero .subtitle { margin-bottom: 0; }
-.heroArt, .postScene { display: none; }
+.heroArt { display: none; }
 
 .stage :is(.primary, .secondary, .textButton, .backButton, .deleteButton, .deleteConfirm) {
   display: inline-flex;
@@ -289,38 +290,51 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .bookStatus { color: var(--accent); font-size: 12px; }
 .search { display: block; margin: 0 0 4px; }
 
-.feed { display: grid; gap: 10px; }
+.feedLead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -3px 0 15px; }
+.feedLead p { margin: 0; color: var(--muted); font-size: 13px; }
+.feedLead .textButton { flex-shrink: 0; }
+.feed { display: grid; gap: 14px; }
 .postCard {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 256px;
-  padding: 16px;
+  padding: 14px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--panel);
 }
 .postTop, .person { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.postTop { justify-content: space-between; }
+.postTop { justify-content: space-between; margin-bottom: 12px; }
 .person { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.person .avatar { width: 36px; height: 36px; }
 .person small, .date { font-size: 12px; color: var(--muted); }
-.person small { flex-shrink: 0; font-weight: 500; }
+.person small { margin-left: 6px; font-weight: 500; }
 .date { white-space: nowrap; }
-.postBody { min-width: 0; padding-top: 16px; }
+.postScene {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 194px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #242b2d;
+}
+.postScene .cover { width: 90px; height: 126px; padding: 11px; box-shadow: 5px 8px 17px rgb(0 0 0 / 25%); transform: rotate(3deg); }
+.postScene .coverTitle { font-size: 14px; line-height: 1.35; -webkit-line-clamp: 4; }
+.postSceneLabel { display: block; margin-bottom: 7px; color: #b9d3cb; font-size: 12px; font-weight: 650; }
+.postBody { min-width: 0; padding: 13px 4px 2px; }
 .postIdentity { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.postDetails { min-width: 0; }
-.postBook { margin-bottom: 3px; font-size: 19px; font-weight: 750; line-height: 1.35; }
-.postAuthors { margin-bottom: 0; color: var(--muted); font-size: 13px; }
+.postDetails { min-width: 0; flex: 1; }
+.postBook { margin-bottom: 4px; font-size: clamp(21px, 5.6vw, 27px); font-weight: 760; line-height: 1.35; }
+.postAuthors { margin-bottom: 0; color: #b9c4c4; font-size: 13px; }
 .postTime {
   display: block;
-  margin-bottom: 6px;
-  font-size: clamp(36px, 12vw, 50px);
-  font-weight: 760;
+  margin-top: 20px;
+  font-size: clamp(30px, 9vw, 38px);
+  font-weight: 720;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.045em;
+  letter-spacing: -.035em;
   line-height: 1;
 }
-.progress { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.progress { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--accent); }
 .statusDot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
 .comment { margin: 6px 0 0; color: var(--ink); font-size: 14px; white-space: pre-wrap; }
 .stage .spoilerButton {
@@ -334,7 +348,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
   font-size: 13px;
 }
 .stage .spoilerButton:hover { background: var(--hover); }
-.postActions { display: flex; justify-content: flex-end; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.postActions { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .stage .postActions .secondary { min-height: 44px; padding-inline: 20px; }
 
 .shareDialog {
@@ -352,6 +366,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .sharePreview { display: grid; gap: 4px; padding: 14px; margin-bottom: 12px; background: var(--control); border-radius: 12px; }
 .sharePreview strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .sharePreview span { color: var(--accent); font-size: 13px; }
+.sharePreview p { margin: 4px 0 0; white-space: pre-wrap; font-size: 13px; }
 .shareLinkLabel { display: grid; gap: 6px; margin-top: 18px; font-size: 13px; font-weight: 700; }
 .shareLink { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--control); font: inherit; font-size: 13px; }
 .shareActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -363,12 +378,15 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .sharedPage .subtitle { margin-bottom: 0; }
 .sharedPage > .secondary { justify-self: start; }
 .sharedSample { justify-self: start; margin: 0; padding: 5px 10px; border-radius: 8px; color: var(--accent); background: #1b3731; font-size: 12px; }
-.sharedCard { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.sharedPost { display: grid; gap: 14px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.sharedCard { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 18px; border-radius: 12px; background: #242b2d; }
 .sharedCover { display: flex; align-items: center; flex: 0 0 76px; width: 76px; min-height: 108px; padding: 8px; border-radius: 6px; color: #fff; background: #6d7d6a; }
 .sharedCover span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font-size: 13px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .sharedBook { min-width: 0; }
 .sharedBook h2 { margin: 0 0 8px; font-size: clamp(18px, 5vw, 23px); line-height: 1.35; }
 .sharedBook p { margin: 0; color: var(--accent); font-size: 14px; }
+.sharedTime { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sharedComment { margin: 0; white-space: pre-wrap; font-size: 15px; line-height: 1.7; }
 .sharedNote { margin: 0; color: var(--muted); font-size: 13px; }
 
 .cover {
@@ -467,6 +485,8 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
   cursor: pointer;
 }
 .checkbox input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.checkbox span { display: grid; gap: 2px; }
+.checkbox small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .characterCount { color: var(--muted); font-size: 12px; text-align: right; }
 
 .profileCard {
@@ -520,6 +540,9 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 
 @media (max-width: 340px) {
   .postCard, .panel { padding: 12px; }
+  .postScene { padding: 14px; }
+  .postScene .cover { width: 74px; height: 106px; padding: 8px; }
+  .postScene .coverTitle { font-size: 11px; }
   .stage .optionCard, .stage .bookRow { padding-inline: 10px; }
   .buttonRow > :is(.primary, .secondary), .bottomActions > :is(.primary, .secondary) { flex-basis: 112px; }
 }

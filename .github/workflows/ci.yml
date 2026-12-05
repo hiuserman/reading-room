@@ -56,6 +56,7 @@ jobs:
           NEXT_PUBLIC_SHELVES_API_ENABLED: "true"
           NEXT_PUBLIC_BOOKS_API_ENABLED: "true"
           NEXT_PUBLIC_DELETE_API_ENABLED: "true"
+          NEXT_PUBLIC_RECORD_API_ENABLED: "true"
           NEXT_PUBLIC_READING_API_ENABLED: "false"
       - name: Save the static site for deployment
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
