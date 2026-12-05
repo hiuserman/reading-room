@@ -1,38 +1,45 @@
 erDiagram
   Users ||--o{ ShelfMembers : joins
-  Shelves ||--|{ ShelfMembers : includes
+  Shelves ||--o{ ShelfMembers : has
   Shelves ||--o{ ShelfBooks : stores
   Users ||--o{ ReadingRecords : tracks
   ShelfBooks ||--o{ ReadingRecords : latest
-  ShelfBooks ||--o{ ReadingPosts : moments
+  ShelfBooks ||--o{ ReadingPosts : history
   Users ||--o{ ReadingPosts : writes
+  Shelves ||--o{ ReadingPosts : contains
   Users ||--o{ RequestDedup : retries
-  Shelves ||--o{ ReadingPosts : feed
   Users {
-    string userId PK
-    string displayName
+    string user_id PK
+    string display_name
+    string created_at
   }
   Shelves {
     string shelfId PK
     string name
+    string createdBy
+    string createdAt
+    int booksRevision
+    string deletedAt
   }
   ShelfMembers {
     string shelfId PK
-    string userId PK "sort key"
+    string userId PK
     string role
+    string status
+    string joinedAt
   }
   ShelfBooks {
     string shelfId PK
-    string bookId PK "sort key"
+    string bookId PK
     string title
-    string[] authors
+    string authors
     string createdAt
     string addedBy
     string coverUrl
   }
   ReadingRecords {
     string shelfId PK
-    string userBookId PK "userId#bookId"
+    string userBookId PK
     string userId
     string bookId
     string status
@@ -42,7 +49,7 @@ erDiagram
   }
   ReadingPosts {
     string shelfId PK
-    string postKey PK "sort key"
+    string postKey PK
     string postId
     string bookId
     string userId
@@ -51,7 +58,6 @@ erDiagram
     boolean containsSpoiler
     string createdAt
   }
-
   RequestDedup {
     string scopeKey PK
     string requestId PK
