@@ -1,7 +1,8 @@
 locals {
   frontend_bucket_name     = "reading-room-web-514c7a3cbd15a803ecd0a1ff18"
   frontend_distribution_id = "E2TRVGVTFL9PJI"
-  github_main_subject      = "repo:hiuserman@87567181/reading-room@1454846264:ref:refs/heads/main"
+  # GitHub組織のOIDC subject設定は所有者IDとリポジトリIDを含む
+  github_main_sub = "repo:hiuserman@87567181/reading-room@1454846264:ref:refs/heads/main"
 }
 
 # GitHub ActionsからAWSへ短時間の認証情報で接続する
@@ -25,7 +26,7 @@ resource "aws_iam_role" "frontend_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = local.github_main_subject
+          "token.actions.githubusercontent.com:sub" = local.github_main_sub
         }
       }
     }]
