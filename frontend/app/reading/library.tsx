@@ -367,7 +367,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       <p>{shelf.members.length}人の本棚で、いま読んでいる本を共有</p>
       <button className={s.textButton} type="button" disabled={loading || posting || bookBusy} onClick={() => void load()}>更新</button>
     </div>}
-    {tab === "feed" && !readingEnabled && posts.length > 0 && <p className={s.hint}>このタブで保存した直近6件です。別のタブや端末での投稿履歴は、一覧APIの公開後に表示できます。</p>}
+    {tab === "feed" && !readingEnabled && posts.length > 0 && <p className={s.hint}>このタブで保存した直近6件です。</p>}
     {notice && <p className={s.notice} role="status">{notice}</p>}
     {error && <div className={s.error} role="alert"><p>{error}</p>{errorStatus === 401 ? <button className={s.secondary} onClick={() => void login().catch(showError)}>ログインし直す</button> : errorStatus === 403 ? <button className={s.secondary} onClick={onShelves}>本棚を選び直す</button> : !loaded && <button className={s.secondary} disabled={loading} onClick={() => void load()}>もう一度読み込む</button>}</div>}
     {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}
