@@ -206,3 +206,12 @@ func (s *Service) CreatePost(ctx context.Context, shelfID, userID, requestID str
 
 	return &post, &record, nil
 }
+
+// 参加中の本棚から最新の読書状態を取得する
+func (s *Service) ListReadingForMember(ctx context.Context, shelfID, userID, cursor string, limit int32) ([]ReadingRecord, *string, error) {
+	if _, err := s.shelfService.RequireMember(ctx, shelfID, userID); err != nil {
+		return nil, nil, err
+	}
+
+	return ListReadingRecords(ctx, s.db, s.recordsTable, shelfID, userID, cursor, limit)
+}
