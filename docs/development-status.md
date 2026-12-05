@@ -1,5 +1,13 @@
 # 実装状況
 
+## 投稿直後の共有（2026-12-05、ローカル変更）
+
+- 公開ビルドで `NEXT_PUBLIC_RECORD_API_ENABLED=true` にすると、認証済みの本人が本棚の本を選び、POST `/api/shelves/{shelfId}/posts` で読書状態・ひとこと・ネタバレ指定を保存できる。GET `/api/shelves/{shelfId}/reading` で本人の最新状態とバージョンを取得する。
+- 保存直後の投稿から、ログインなしで開ける共有URLを作る。URLには本のタイトル・読書状態・投稿時刻・ひとこと・ネタバレ指定を含む。アカウント情報は含めない。ネタバレ指定のひとことは受け取り側で開くまで隠す。
+- 共有ページはURL内のスナップショットを表示する。DBの最新状態とは連動せず、サーバーによる投稿内容の証明やリンクの取り消しはできない。
+- GET `/api/shelves/{shelfId}/posts` と招待参加は未実装。したがって他の参加者の投稿一覧はまだ表示しない。`/mock` は架空データの見本。
+- CloudFrontへの反映はmain取り込み後のCIで行う。
+
 ## 読書テーブルのTerraform定義（2026-12-05、ローカルブランチ）
 
 - ReadingRecords（shelfId＋userBookId）とReadingPosts（shelfId＋postKey）の定義、Lambdaのテーブル名環境変数、読み書き用IAM権限をAWSへ適用した。適用後のTerraform planは差分なし。公開health APIも200で応答した。Goのルート登録はまだ行っていない。

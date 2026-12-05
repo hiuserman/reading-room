@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { User } from "oidc-client-ts";
-import { api, ApiError, booksApiEnabled, deleteApiEnabled, readingApiEnabled, shelvesApiEnabled, type Profile, type Shelf, type ShelfDetail } from "../../lib/reading-api";
+import { api, ApiError, booksApiEnabled, deleteApiEnabled, readingApiEnabled, recordApiEnabled, shelvesApiEnabled, type Profile, type Shelf, type ShelfDetail } from "../../lib/reading-api";
 import { authConfigured, getAuthManager, initializeAuth, login, logout } from "../auth/session";
 import { createPreviewApi, previewProfile } from "./preview-api";
 import Library from "./library";
@@ -143,6 +143,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
   const enabled = preview || shelvesApiEnabled;
   const booksEnabled = preview || booksApiEnabled;
   const readingEnabled = preview || readingApiEnabled;
+  const recordEnabled = preview || recordApiEnabled;
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [shelf, setShelf] = useState<ShelfDetail | null>(null);
   const [screen, setScreen] = useState<"shelves" | "create" | "join" | "library" | "settings" | "account">("shelves");
@@ -162,6 +163,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
   const [bookView, setBookView] = useState<"books" | "feed" | "write" | "add">("books");
   const [bookCount, setBookCount] = useState<number | null>(null);
   const shelfDetails = useRef(new Map<string, ShelfDetail>());
+  const previewOpened = useRef(false);
   const historySession = useRef("");
   const keepHistoryNotice = useRef(false);
   type Destination = { screen: typeof screen; shelfId: string | null; bookView: typeof bookView };
@@ -248,7 +250,13 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
 
   useEffect(() => { mounted.current = true; void loadShelves(); return () => { mounted.current = false; request.current?.abort(); }; }, [loadShelves]);
 
-  async function openShelf(id: string) {
+  useEffect(() => {
+    if (!preview || loading || !shelves.length || previewOpened.current) return;
+    previewOpened.current = true;
+    void openShelf(shelves[0].shelfId, "feed");
+  }, [preview, loading, shelves]);
+
+  async function openShelf(id: string, initialView: "books" | "feed" = "books") {
     if (lock.current) return;
     lock.current = true; setLoading(true); setError("");
     request.current?.abort(); const controller = new AbortController(); request.current = controller;
@@ -257,7 +265,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
       if (!mounted.current || controller.signal.aborted) return;
       if (value.shelfId !== id) throw new ApiError(502, "INVALID_RESPONSE", "選択した本棚を確認できませんでした。もう一度開いてください。");
       shelfDetails.current.set(id, value);
-      setShelf(value); navigate("library", value, "books");
+      setShelf(value); navigate("library", value, initialView);
     } catch (err) { if (!controller.signal.aborted && mounted.current) fail(err); }
     finally { lock.current = false; if (mounted.current && !controller.signal.aborted) setLoading(false); }
   }
@@ -382,6 +390,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
           shelf={shelf}
           preview={preview}
           readingEnabled={readingEnabled}
+          recordEnabled={recordEnabled}
           onShelves={backToShelves}
           view={bookView}
           onView={(view, replace) => navigate("library", shelf, view, replace)}
@@ -438,7 +447,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
         {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}
         {!loading && !shelves.length && !error && <div className={s.empty}><h2 className={s.sectionTitle}>本棚がありません</h2><p>最初の本棚を作ってみましょう。</p></div>}
         {!!shelves.length && <ul className={s.shelfList}>{shelves.map(item => <li key={item.shelfId}>
-          <button className={s.optionCard} disabled={loading || saving} onClick={() => void openShelf(item.shelfId)}>
+          <button className={s.optionCard} disabled={loading || saving} onClick={() => void openShelf(item.shelfId, readingEnabled ? "feed" : "books")}>
             <span className={s.shelfIcon} aria-hidden="true">▤</span>
             <span className={s.shelfItemText}><strong>{item.name}</strong>{(nameCounts.get(item.name) ?? 0) > 1 && <small>ID {item.shelfId.slice(0, 8)}</small>}</span>
             <span aria-hidden="true">›</span>

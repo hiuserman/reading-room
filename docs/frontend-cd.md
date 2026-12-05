@@ -12,7 +12,8 @@ Terraformのstateは現在ローカルの `infra/api/terraform.tfstate` にあ�
 
 - Next.jsの `output: "export"` により `frontend/out` を生成する。
 - 公開APIとCognitoの設定はビルド時にワークフローの `NEXT_PUBLIC_*` 環境変数から渡す。これらは公開される設定値であり、秘密情報ではない。APIやCognitoの接続先を変更したときはワークフローも更新する。
-- `NEXT_PUBLIC_READING_API_ENABLED=false` は読書記録APIが公開された段階で切り替える。
+- `NEXT_PUBLIC_RECORD_API_ENABLED=true` で投稿保存と本人の読書状態取得を有効にする。投稿直後の記録は共有URLにできる。
+- `NEXT_PUBLIC_READING_API_ENABLED=false` は投稿一覧APIの公開後に切り替える。招待機能は別途実装する。
 - S3には静的出力を同期し、古いファイルを削除する。`/mock` と `/dev` の直接アクセス用キーもHTMLとして配置する。
 - CloudFrontの `/*` を無効化する。公開URLは `https://dwryuh9by77z3.cloudfront.net/`。
 

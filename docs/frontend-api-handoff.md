@@ -2,7 +2,7 @@
 
 2026-11-28時点のフロントとGoの接続契約です。
 
-実APIクライアントは `frontend/lib/reading-api.ts` です。プロフィールは常時接続します。ビルド時に `NEXT_PUBLIC_SHELVES_API_ENABLED=true` で本棚一覧・作成・詳細、`NEXT_PUBLIC_BOOKS_API_ENABLED=true` で本棚と本の登録・一覧を有効にできます。招待・読書記録は `NEXT_PUBLIC_READING_API_ENABLED=true` で全機能とあわせて有効になります。
+実APIクライアントは `frontend/lib/reading-api.ts` です。プロフィールは常時接続します。ビルド時に `NEXT_PUBLIC_SHELVES_API_ENABLED=true` で本棚一覧・作成・詳細、`NEXT_PUBLIC_BOOKS_API_ENABLED=true` で本棚と本の登録・一覧を有効にできます。`NEXT_PUBLIC_RECORD_API_ENABLED=true` で投稿保存と本人の読書状態取得を有効にします。`NEXT_PUBLIC_READING_API_ENABLED=true` は投稿一覧APIの公開後に有効にします。招待は別機能です。
 
 ## 既存API
 
@@ -27,7 +27,7 @@ Usersは実装済みのsnake_caseを維持します。フロントはこの応�
 
 先にLambdaとAPI Gatewayを更新します。CloudFrontの配信元からDELETEとAuthorizationをプリフライトで許可でき、認証済みの検証用本棚で動作を確認できたら、フロントを `NEXT_PUBLIC_DELETE_API_ENABLED=true` でビルドして配信します。
 
-## 未実装APIの目標
+## 読書APIの現状と目標
 
 全ルートでJWTを検証します。棚配下の読み書きは、その都度、本人のactiveな参加権限をGoで確認します。入力のuserIdに権限を委ねません。
 
@@ -35,8 +35,8 @@ Usersは実装済みのsnake_caseを維持します。フロントはこの応�
 | --- | --- | --- |
 | POST /api/shelves/join | `{inviteCode}` | 200 Shelf。同じ本人の再参加は重複させない |
 | GET /api/shelves/{shelfId}/posts | limit=6, cursor、時刻降順 | Page&lt;Post&gt; |
-| POST /api/shelves/{shelfId}/posts | PostInput＋Idempotency-Key | 201 `{post, readingRecord}` |
-| GET /api/shelves/{shelfId}/reading | limit=30, cursor、JWT本人分のみ | Page&lt;ReadingRecord&gt; |
+| POST /api/shelves/{shelfId}/posts | PostInput＋Idempotency-Key。実装済み | 201 `{post, readingRecord}`。postには本・投稿者の表示情報を付加しない |
+| GET /api/shelves/{shelfId}/reading | limit=30, cursor、JWT本人分のみ。実装済み | Page&lt;ReadingRecord&gt; |
 
 招待参加はフロントの先行契約です。コードの具体形式と発行・失効方法はGoの実装時に決めます。推測しにくいコードをサーバーで発行し、ownerだけに開示します。招待コードを知っている認証済みユーザーが参加できる方式です。
 
@@ -72,7 +72,7 @@ type PostInput = {
 
 - 日時はUTCのRFC3339。nullの項目を省略しない。空の一覧は`items: []`、終端は`nextCursor: null`。
 - 古い本の追加者が分からなければ`addedBy: null`。書影なしは`coverUrl: null`。作者なしは`authors: []`。
-- ID・本人・投稿日時はサーバーで生成・決定します。投稿一覧には本・投稿者の表示情報をGoが付加します。
+- ID・本人・投稿日時はサーバーで生成・決定します。現行のPOST応答には本・投稿者の表示情報がないため、フロントは読み込み済みの本と本人プロフィールで表示用投稿を組み立てます。将来の投稿一覧には本・投稿者の表示情報をGoが付加します。
 - 最新状態は本人／本ごと。投稿は当時の状態を保存し、過去投稿を後から書き換えません。
 - `finishedAt`は最後の読了実績で、再読中に戻しても保持します。読了実績を直近6投稿だけから計算しません。
 - 状態は上記3種、ひとことは200 Unicodeコードポイント以内。入力上限はGoでも検証します。現在ページは入力・応答に含めません。

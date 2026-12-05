@@ -56,14 +56,15 @@ export default function ShareDialog({ post, preview, onClose }: Props) {
   return <dialog ref={dialog} className={s.shareDialog} aria-labelledby={titleId} aria-describedby={detailId}
     onCancel={event => { event.preventDefault(); close(); }}>
     <div className={s.shareDialogHead}>
-      <h2 id={titleId} className={s.sectionTitle}>読書状況を共有</h2>
+      <h2 id={titleId} className={s.sectionTitle}>読書の記録を共有</h2>
       <button className={s.secondary} type="button" onClick={close} aria-label="共有を閉じる">閉じる</button>
     </div>
     <div className={s.sharePreview}>
       <strong>{post.book.title}</strong>
       <span>{labels[post.status]}</span>
+      {post.comment && <p>{post.containsSpoiler ? "ネタバレあり · " : ""}{post.comment}</p>}
     </div>
-    <p id={detailId} className={s.hint}>誰でも開けるリンクです。ひとこととアカウント情報は含めません。リンクには作成時点の内容が残ります。</p>
+    <p id={detailId} className={s.hint}>リンクを知る人は、本のタイトル・状態・投稿時刻・ひとことを見られます。ネタバレ指定のひとことは、開くまで隠れます。アカウント情報は含めません。</p>
     {preview && <p className={s.hint}>これは見本データの共有カードです。</p>}
     <label className={s.shareLinkLabel}>共有リンク
       <input ref={urlInput} className={s.shareLink} type="text" value={url} readOnly onFocus={event => event.currentTarget.select()} />
