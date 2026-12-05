@@ -9,7 +9,7 @@ export function createPreviewApi(): typeof api {
   const shelves: ShelfDetail[] = [{ shelfId: "sample-room", name: "いつもの本棚", members: initialMembers.map(({ userId, displayName }) => ({ userId, displayName })), inviteCode: "TSUZURI", role: "owner" }];
   const books: Book[] = initialBooks.map(book => ({ ...book, shelfId: "sample-room", coverUrl: null, createdAt: "2026-11-22T00:00:00Z" }));
   const posts: Post[] = initialPosts.map(post => ({ ...post, shelfId: "sample-room", book: books.find(book => book.bookId === post.bookId)!, user: initialMembers.find(member => member.userId === post.userId)! }));
-  const records: ReadingRecord[] = posts.map(post => ({ shelfId: post.shelfId, bookId: post.bookId, userId: post.userId, status: post.status, currentPage: post.currentPage, updatedAt: post.createdAt, finishedAt: post.status === "finished" ? post.createdAt : null, version: 1 }));
+  const records: ReadingRecord[] = posts.map(post => ({ shelfId: post.shelfId, bookId: post.bookId, userId: post.userId, status: post.status, updatedAt: post.createdAt, finishedAt: post.status === "finished" ? post.createdAt : null, version: 1 }));
   const attempts = new Map<string, { body: string; result: { post: Post; readingRecord: ReadingRecord } }>();
   const page = <T,>(items: T[]) => ({ items, nextCursor: null });
   return {
@@ -62,7 +62,7 @@ export function createPreviewApi(): typeof api {
       const now = new Date().toISOString();
       const { expectedVersion, ...values } = input;
       const post: Post = { ...values, shelfId: id, postId: crypto.randomUUID(), userId: profile.user_id, createdAt: now, book, user: { userId: profile.user_id, displayName: profile.display_name } };
-      const readingRecord: ReadingRecord = { shelfId: id, userId: profile.user_id, bookId: book.bookId, status: input.status, currentPage: input.currentPage, version: expectedVersion + 1, updatedAt: now, finishedAt: input.status === "finished" ? now : previous?.finishedAt ?? null };
+      const readingRecord: ReadingRecord = { shelfId: id, userId: profile.user_id, bookId: book.bookId, status: input.status, version: expectedVersion + 1, updatedAt: now, finishedAt: input.status === "finished" ? now : previous?.finishedAt ?? null };
       posts.unshift(post);
       if (index < 0) records.push(readingRecord); else records[index] = readingRecord;
       const result = { post, readingRecord };

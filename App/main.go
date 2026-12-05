@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/hiuserman/auth"
 	"github.com/hiuserman/book"
+	"github.com/hiuserman/record"
 	"github.com/hiuserman/shelf"
 	"github.com/hiuserman/user"
 )
@@ -68,6 +69,9 @@ func main() {
 		shelvesTable := requiredEnv("SHELVES_TABLE_NAME")
 		membersTable := requiredEnv("MEMBERS_TABLE_NAME")
 		booksTable := requiredEnv("BOOKS_TABLE_NAME")
+		postsTable := requiredEnv("READING_POSTS_TABLE_NAME")
+		recordsTable := requiredEnv("READING_RECORDS_TABLE_NAME")
+		dedupTable := requiredEnv("REQUEST_DEDUP_TABLE_NAME")
 
 		// 検証器は起動時に一度作り、各リクエストで共有する
 		authCtx, cancelAuth := context.WithCancel(context.Background())
@@ -88,6 +92,8 @@ func main() {
 		shelfService := shelf.NewService(db, shelvesTable, membersTable, usersTable)
 		shelfHandler := shelf.NewHandler(shelfService, booksTable)
 		bookHandler := book.NewProtectedHandler(db, booksTable, shelvesTable, membersTable, shelfService)
+		recordService := record.NewService(db, shelfService, booksTable, postsTable, recordsTable, dedupTable)
+		recordHandler := record.NewHandler(recordService)
 
 		// このグループのルートはHandlerより先に認証を通る
 		protected := api.Group("")
@@ -102,6 +108,7 @@ func main() {
 		protected.POST("/shelves/:shelfId/books", bookHandler.CreateShelfBook)
 		protected.GET("/shelves/:shelfId/books", bookHandler.ListBooks)
 		protected.DELETE("/shelves/:shelfId/books/:bookId", bookHandler.DeleteBook)
+		protected.POST("/shelves/:shelfId/posts", recordHandler.CreatePost)
 	}
 
 	log.Println("Ginサーバーをポート8080で起動します")

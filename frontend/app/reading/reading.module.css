@@ -334,6 +334,42 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
   font-size: 13px;
 }
 .stage .spoilerButton:hover { background: var(--hover); }
+.postActions { display: flex; justify-content: flex-end; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.stage .postActions .secondary { min-height: 44px; padding-inline: 20px; }
+
+.shareDialog {
+  width: min(calc(100% - 28px), 390px);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--panel);
+}
+.shareDialog::backdrop { background: rgb(0 0 0 / 72%); }
+.shareDialogHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.shareDialogHead .sectionTitle { margin-bottom: 12px; }
+.sharePreview { display: grid; gap: 4px; padding: 14px; margin-bottom: 12px; background: var(--control); border-radius: 12px; }
+.sharePreview strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.sharePreview span { color: var(--accent); font-size: 13px; }
+.shareLinkLabel { display: grid; gap: 6px; margin-top: 18px; font-size: 13px; font-weight: 700; }
+.shareLink { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--control); font: inherit; font-size: 13px; }
+.shareActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.shareActions > button { flex: 1 1 120px; }
+.shareResult { margin: 12px 0 0; color: var(--accent); font-size: 13px; }
+
+.sharedPage { display: grid; align-content: start; gap: 18px; padding-top: clamp(36px, 9vh, 76px); }
+.sharedPage .title { margin-bottom: 0; }
+.sharedPage .subtitle { margin-bottom: 0; }
+.sharedPage > .secondary { justify-self: start; }
+.sharedSample { justify-self: start; margin: 0; padding: 5px 10px; border-radius: 8px; color: var(--accent); background: #1b3731; font-size: 12px; }
+.sharedCard { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.sharedCover { display: flex; align-items: center; flex: 0 0 76px; width: 76px; min-height: 108px; padding: 8px; border-radius: 6px; color: #fff; background: #6d7d6a; }
+.sharedCover span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font-size: 13px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.sharedBook { min-width: 0; }
+.sharedBook h2 { margin: 0 0 8px; font-size: clamp(18px, 5vw, 23px); line-height: 1.35; }
+.sharedBook p { margin: 0; color: var(--accent); font-size: 14px; }
+.sharedNote { margin: 0; color: var(--muted); font-size: 13px; }
 
 .cover {
   display: flex;

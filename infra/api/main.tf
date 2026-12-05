@@ -63,7 +63,7 @@ resource "aws_apigatewayv2_api" "api" {
       "http://localhost:3000"
     ]
     allow_methods = ["GET", "POST", "DELETE"]
-    allow_headers = ["Authorization", "Content-Type"]
+    allow_headers = ["authorization", "content-type", "idempotency-key"]
     max_age       = 300
   }
 }
@@ -138,6 +138,9 @@ resource "aws_lambda_function" "api" {
       SHELVES_TABLE_NAME                     = aws_dynamodb_table.shelves.name
       MEMBERS_TABLE_NAME                     = aws_dynamodb_table.shelf_members.name
       BOOKS_TABLE_NAME                       = aws_dynamodb_table.shelf_books.name
+      READING_RECORDS_TABLE_NAME             = aws_dynamodb_table.reading_records.name
+      READING_POSTS_TABLE_NAME               = aws_dynamodb_table.reading_posts.name
+      REQUEST_DEDUP_TABLE_NAME               = aws_dynamodb_table.request_dedup.name
       COGNITO_ISSUER                         = "https://cognito-idp.ap-northeast-1.amazonaws.com/${aws_cognito_user_pool.readers.id}"
       COGNITO_CLIENT_ID                      = aws_cognito_user_pool_client.web.id
       COGNITO_REQUIRED_SCOPE                 = "reading-room/access"
@@ -149,5 +152,6 @@ resource "aws_lambda_function" "api" {
     aws_cloudwatch_log_group.lambda,
     aws_iam_role_policy.shelves_access,
     aws_iam_role_policy.books_access,
+    aws_iam_role_policy.reading_access,
   ]
 }

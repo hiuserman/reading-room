@@ -19,21 +19,20 @@ Go＋Gin＋DynamoDBを維持。main.goは接続・ルート登録、handlerはHT
 
 本一覧の検索は、小規模な提出デモでは全ページ取得完了後にフロントでtitle/authorsを検索する。取得中は「全冊検索済み」と表示しない。サーバー検索・新着順索引は後続。
 「本」の読了表示は本人のfinishedAtで判定。再読中でも過去の読了実績は残る。全員の読了者表示は後続にする。
-投稿レスポンスにはbook（bookId,title,authors,coverUrl）とuser（userId,displayName）をGoで付加し、全冊取得が終わらなくてもカードを描画できるようにする。状態とページは投稿時点の値、本の表示情報は現在値。欠損時は「不明な本／ユーザー」の代替表示を返し、一覧全体を500にしない。
+投稿レスポンスにはbook（bookId,title,authors,coverUrl）とuser（userId,displayName）をGoで付加し、全冊取得が終わらなくてもカードを描画できるようにする。状態は投稿時点の値、本の表示情報は現在値。欠損時は「不明な本／ユーザー」の代替表示を返し、一覧全体を500にしない。
 
 ## JSON契約
 Book: shelfId, bookId, title, authors（配列）, addedBy, createdAt, coverUrl（null可）。既存のaddedByなしデータはnullとして表示する。既存createdAtの正しい日時は推定しない。
 一覧は `{ "items": [], "nextCursor": null }`。空配列をnullにしない。
-ReadingRecord: shelfId, bookId, userId, status, currentPage, updatedAt, finishedAt（null可）, version。
-Post: shelfId, postId, bookId, userId, status, currentPage, comment, containsSpoiler, createdAt, book, user。
-日時はUTCのRFC3339、画面でローカル日時へ変換。深夜や別日の投稿は日付も表示する。API名はauthors/currentPage/containsSpoiler、モックのauthor/page/spoilerをそのままAPIにしない。
+ReadingRecord: shelfId, bookId, userId, status, updatedAt, finishedAt（null可）, version。
+Post: shelfId, postId, bookId, userId, status, comment, containsSpoiler, createdAt, book, user。
+日時はUTCのRFC3339、画面でローカル日時へ変換。深夜や別日の投稿は日付も表示する。API名はauthors/containsSpoiler、モックのauthor/spoilerをそのままAPIにしない。
 
 投稿入力例:
 ```json
 {
   "bookId": "登録済みのUUID",
   "status": "reading",
-  "currentPage": 120,
   "comment": "あと一章だけ。",
   "containsSpoiler": false,
   "expectedVersion": 0
@@ -44,7 +43,7 @@ Post: shelfId, postId, bookId, userId, status, currentPage, comment, containsSpo
 
 ## 検証とエラー
 - title: TrimSpace後1〜200 Unicodeコードポイント。authors: 省略時[]、最大10人、各1〜100コードポイント。
-- status: reading / paused / finishedのみ。currentPage: nullまたは0〜2147483647の整数。省略はnull。ページ減少・再読は許可。
+- status: reading / paused / finishedのみ。現在ページは入力に含めない。
 - comment: 省略は空文字、最大200 Unicodeコードポイント（Goはutf8.RuneCountInString）。フロントの文字数判定も合わせる。containsSpoilerは省略false。
 - expectedVersion: 0以上の整数、必須。未記録は0。最新状態を取得して送る。
 - JSON不正・未知フィールド・末尾の余分なJSON・本文32KiB超は拒否（サイズ超は413、その他400）。
@@ -95,7 +94,7 @@ HTTPのcontextをstoreまで渡し、タイムアウト・キャンセルを伝�
 | 期限の目安 | 作業 | 完了の目印 |
 | --- | --- | --- |
 | 11/17〜11/20 | 本GETルート・Query・ページング、POST検証・現在日時・201、CORS | 2冊登録→一覧→再読込で残る |
-| 11/21〜11/24 | 新規テーブルと投稿POST、最新状態GET、トランザクション・再送 | 120→180ページの2投稿と最新180、競合・再送テスト成功 |
+| 11/21〜11/24 | 新規テーブルと投稿POST、最新状態GET、トランザクション・再送 | 読書中→読了の2投稿と最新状態、競合・再送テスト成功 |
 | 11/25〜11/28 | 投稿一覧・投稿者絞り込み、me/棚情報、フロントAPI接続 | 3タブが実データで動く。ネタバレ開閉 |
 | 11/29〜12/1 | 共同公開が必要なら認証・認可とAWS配備 | 非参加者拒否、他人の状態は変更不可 |
 | 12/2〜12/5 | 通しテスト・障害時表示・先生の環境で起動確認 | clone→起動→登録→投稿→再起動が通る |
@@ -104,10 +103,10 @@ HTTPのcontextをstoreまで渡し、タイムアウト・キャンセルを伝�
 認証サービスとAWS公開の提出要否は未確定。この日程は目安。公開が必須なら早期にサービス選定し、ISBN検索より優先する。
 
 ## 必要なテスト
-- handler: 正常系、空書名、不正状態、負数/小数ページ、201文字、JSON不正、異なる棚の本。
+- handler: 正常系、空書名、不正状態、未知フィールド、201文字、JSON不正、異なる棚の本。
 - DB結合（実データと別のテストテーブル）: 投稿と最新状態の同時保存、競合時に片方も残らない、同じキー2回で1投稿、同じキー別本文409。
 - 一覧: 空配列、31冊以上、絞り込みで先頭ページ0件でも後続に結果、最終cursor=null。
-- UI: 再読込後も保存、120→180でも過去投稿120、本人の読了表示、ネタバレ初期非表示、通信失敗の再送。
+- UI: 再読込後も保存、読了後も過去投稿は読書中、本人の読了表示、ネタバレ初期非表示、通信失敗の再送。
 - 共同利用: Aの更新でBが変わらない、未認証/非参加者拒否。
 - 各Go変更時にAppでgo test ./... / go vet ./...。フロント接続時はtypecheck / build。
 

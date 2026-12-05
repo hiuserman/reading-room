@@ -4,7 +4,7 @@
 
 ## AWSへの接続
 
-`infra/api/github_actions.tf` がGitHub Actions用OIDCプロバイダーと配信ロールを定義する。ロールを引き受けられるのは `hiuserman/reading-room` の `main` から実行したジョブだけ。権限は既存のフロント配信用S3バケットの一覧取得・配置・削除と、既存CloudFrontディストリビューションのキャッシュ更新に限定する。長期アクセスキーをGitHubへ保存しない。
+`infra/api/github_actions.tf` がGitHub Actions用OIDCプロバイダーと配信ロールを定義する。ロールを引き受けられるのは `hiuserman/reading-room` の `main` から実行したジョブだけ。信頼条件の`sub`にはGitHubが発行する所有者IDとリポジトリIDを含む形式を使う。権限は既存のフロント配信用S3バケットの一覧取得・配置・削除と、既存CloudFrontディストリビューションのキャッシュ更新に限定する。長期アクセスキーをGitHubへ保存しない。
 
 Terraformのstateは現在ローカルの `infra/api/terraform.tfstate` にある。今回の3リソースは2026-12-03に適用済み。CIはTerraformを実行しない。AWS設定の変更は手元で `terraform plan` を確認して適用する。
 

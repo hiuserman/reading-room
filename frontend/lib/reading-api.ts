@@ -11,18 +11,18 @@ export type Book = {
 };
 export type ReadingRecord = {
   shelfId: string; bookId: string; userId: string; status: ReadingStatus;
-  currentPage: number | null; updatedAt: string; finishedAt: string | null; version: number;
+  updatedAt: string; finishedAt: string | null; version: number;
 };
 export type Post = {
   shelfId: string; postId: string; bookId: string; userId: string;
-  status: ReadingStatus; currentPage: number | null; comment: string;
+  status: ReadingStatus; comment: string;
   containsSpoiler: boolean; createdAt: string;
   book: Pick<Book, "bookId" | "title" | "authors" | "coverUrl">;
   user: Member;
 };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type PostInput = {
-  bookId: string; status: ReadingStatus; currentPage: number | null;
+  bookId: string; status: ReadingStatus;
   comment: string; containsSpoiler: boolean; expectedVersion: number;
 };
 export type CreatePostResult = { post: Post; readingRecord: ReadingRecord };
@@ -50,7 +50,6 @@ const nullableText = (value: unknown): value is string | null => value === null 
 const date = (value: unknown): value is string => nonempty(value) && Number.isFinite(Date.parse(value));
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(text);
 const status = (value: unknown): value is ReadingStatus => value === "reading" || value === "paused" || value === "finished";
-const currentPage = (value: unknown): value is number | null => value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647);
 const version = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 const profileGuard = (value: unknown): value is Profile => object(value) && nonempty(value.user_id) && nonempty(value.display_name) && date(value.created_at);
@@ -59,8 +58,8 @@ const memberGuard = (value: unknown): value is Member => object(value) && nonemp
 const shelfDetailGuard = (value: unknown): value is ShelfDetail => object(value) && Array.isArray(value.members) && value.members.every(memberGuard) && (value.inviteCode === undefined || nonempty(value.inviteCode)) && (value.role === undefined || value.role === "owner" || value.role === "member") && shelfGuard(value);
 const bookSummaryGuard = (value: unknown): value is Post["book"] => object(value) && nonempty(value.bookId) && nonempty(value.title) && strings(value.authors) && nullableText(value.coverUrl);
 const bookGuard = (value: unknown): value is Book => object(value) && nonempty(value.shelfId) && nullableText(value.addedBy) && date(value.createdAt) && bookSummaryGuard(value);
-const recordGuard = (value: unknown): value is ReadingRecord => object(value) && nonempty(value.shelfId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && currentPage(value.currentPage) && date(value.updatedAt) && (value.finishedAt === null || date(value.finishedAt)) && version(value.version);
-const postGuard = (value: unknown): value is Post => object(value) && nonempty(value.shelfId) && nonempty(value.postId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && currentPage(value.currentPage) && text(value.comment) && typeof value.containsSpoiler === "boolean" && date(value.createdAt) && bookSummaryGuard(value.book) && memberGuard(value.user) && value.bookId === value.book.bookId && value.userId === value.user.userId;
+const recordGuard = (value: unknown): value is ReadingRecord => object(value) && nonempty(value.shelfId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && date(value.updatedAt) && (value.finishedAt === null || date(value.finishedAt)) && version(value.version);
+const postGuard = (value: unknown): value is Post => object(value) && nonempty(value.shelfId) && nonempty(value.postId) && nonempty(value.bookId) && nonempty(value.userId) && status(value.status) && text(value.comment) && typeof value.containsSpoiler === "boolean" && date(value.createdAt) && bookSummaryGuard(value.book) && memberGuard(value.user) && value.bookId === value.book.bookId && value.userId === value.user.userId;
 const createPostGuard = (value: unknown): value is CreatePostResult => object(value) && postGuard(value.post) && recordGuard(value.readingRecord) && value.post.shelfId === value.readingRecord.shelfId && value.post.bookId === value.readingRecord.bookId && value.post.userId === value.readingRecord.userId;
 function pageGuard<T>(itemGuard: Guard<T>): Guard<Page<T>> {
   return (value): value is Page<T> => object(value) && Array.isArray(value.items) && value.items.every(itemGuard) && (value.nextCursor === null || nonempty(value.nextCursor));
@@ -80,7 +79,7 @@ function responseError(httpStatus: number, data: unknown, path: string, method?:
   if (httpStatus === 409 && code === "SHELF_NOT_EMPTY") return new ApiError(409, code, "本が入っている本棚は削除できません。先に本を削除してください。");
   if (httpStatus === 409 && code === "SHELF_CHANGED") return new ApiError(409, code, "本棚の内容が変わりました。最新の内容を確認してから操作してください。");
   if (httpStatus === 409) return new ApiError(409, code === "IDEMPOTENCY_CONFLICT" ? code : "CONFLICT", path === "/api/me" ? "プロフィールはすでに登録されています。保存済みの情報を確認してください。" : "情報が更新されています。最新の内容を確認してから操作してください。");
-  if (httpStatus === 400 || httpStatus === 422) return new ApiError(httpStatus, "VALIDATION_ERROR", "入力内容を確認してください。文字数やページ数に誤りがないか確認できます。");
+  if (httpStatus === 400 || httpStatus === 422) return new ApiError(httpStatus, "VALIDATION_ERROR", "入力内容を確認してください。状態や文字数に誤りがないか確認できます。");
   if (httpStatus === 413) return new ApiError(413, "PAYLOAD_TOO_LARGE", "入力内容が長すぎます。短くしてもう一度お試しください。");
   if (httpStatus === 429) return new ApiError(429, "RATE_LIMITED", "アクセスが集中しています。少し待ってからお試しください。");
   if (httpStatus === 501) return new ApiError(501, "FEATURE_UNAVAILABLE", "この機能は準備中です。");

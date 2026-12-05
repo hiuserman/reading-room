@@ -32,11 +32,10 @@ erDiagram
   }
   ReadingRecords {
     string shelfId PK
-    string recordKey PK "userId#bookId"
+    string userBookId PK "userId#bookId"
     string userId
     string bookId
     string status
-    int currentPage
     string updatedAt
     string finishedAt
     int version
@@ -48,7 +47,6 @@ erDiagram
     string bookId
     string userId
     string status
-    int currentPage
     string comment
     boolean containsSpoiler
     string createdAt

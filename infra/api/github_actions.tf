@@ -2,7 +2,7 @@ locals {
   frontend_bucket_name     = "reading-room-web-514c7a3cbd15a803ecd0a1ff18"
   frontend_distribution_id = "E2TRVGVTFL9PJI"
   # GitHub組織のOIDC subject設定は所有者IDとリポジトリIDを含む
-  github_main_sub          = "repo:hiuserman@87567181/reading-room@1454846264:ref:refs/heads/main"
+  github_main_sub = "repo:hiuserman@87567181/reading-room@1454846264:ref:refs/heads/main"
 }
 
 # GitHub ActionsからAWSへ短時間の認証情報で接続する

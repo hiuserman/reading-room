@@ -20,7 +20,7 @@
 |2|参加棚一覧|Aの棚だけを返す。空はitems:[]。再ログインしても棚を選べる|
 |3|招待コード参加|Bがコードで参加して棚を取得。再参加は重複しない。未参加Cは403|
 |4|本POSTの修正と本GET|2冊保存→再取得。31冊以上もページ継続。別棚にアクセス不可|
-|5|読書投稿POSTと本人の最新状態GET|120→180の履歴を保持、最新180。AとBを分離、二重送信で増えない|
+|5|読書投稿POSTと本人の最新状態GET|読書中→読了の履歴を保持し、最新状態を読了にする。AとBを分離、二重送信で増えない|
 |6|投稿一覧GET|新しい順6件、本・投稿者情報付き。7件目以降もDBに保持|
 |7|フロント有効化と2人で通し確認|登録→棚作成/参加→本追加→投稿→他の人が閲覧→再読込|
 
@@ -57,7 +57,7 @@ GinのContextをstoreへ渡さずcontext.Contextを渡す。DBクライアント
 |ShelfMembers|shelfId|userId|role(owner/member),status(active),joinedAt|
 |ShelfInvites（今回の追加案）|inviteCode|なし|shelfId,active,createdAt。コードから棚を引く|
 |ShelfBooks|shelfId|bookId|本。既存ローカルテーブルのキーは実装前に確認|
-|ReadingRecords|shelfId|recordKey|userId#bookIdごとの最新状態・version・finishedAt|
+|ReadingRecords|shelfId|userBookId|userId#bookIdごとの最新状態・version・finishedAt|
 |ReadingPosts|shelfId|postKey|固定桁UTC日時#UUIDによる投稿履歴|
 |RequestDedup|scopeKey|requestId|棚#本人#CREATE_POSTとIdempotency-Key、入力ハッシュ・初回応答|
 
@@ -86,9 +86,9 @@ ShelfInvitesは旧ER図にはない追加案。招待コードにcrypto/randの1
 - 保存時にもメンバーactiveと本存在を条件確認し、確認から書込までの変更に備える。
 - 同じキー・同じ内容は保存済みの同じ結果、違う内容は409。DBタイムアウトは保存済みの場合があるため新しいキーで勝手に再送しない。
 - expectedVersion=0は未記録。更新ごとに+1。競合は409。finishedAtは読了時に更新し、再読中でも消さない。
-- GET reading: JWT本人のrecordKeyプレフィックスで取得。API入力で他人の状態を上書きさせない。
+- GET reading: JWT本人のuserBookIdプレフィックスで取得。API入力で他人の状態を上書きさせない。
 - GET posts: 時刻降順6件、cursorあり。本と投稿者の表示情報を付加。投稿時のページや状態は後から変更しない。
-- currentPageは*int32等でnullと0を区別。JSON応答でnullが必要な項目にomitemptyを付けない。commentはUnicode200文字以内、statusは3種限定。
+- 現在ページは投稿・最新状態に含めない。JSON応答でnullが必要な項目にomitemptyを付けない。commentはUnicode200文字以内、statusは3種限定。
 - エラーコード/入力の厳密な検証と再送方式はfrontend-api-handoff.md/backend-plan.mdを参照。古いmeのエラー形状を今回まとめて変更しない。
 
 ## 起動・公開の進め方
@@ -105,7 +105,7 @@ CORSは公開元とlocalhostを許可。投稿開始時にIdempotency-Keyヘッ�
 - 棚: 空名400、未認証401、非参加者403、作成時の棚/owner両方保存、失敗時片方だけ残らない。
 - 招待: 無効コード拒否、同じ人2回で1参加、ownerを降格しない。
 - 本: 空一覧[]、2冊保存、31冊以上のページ継続、他棚を読めない。
-- 投稿: 120→180で旧履歴120、本人最新180、A/B分離、同じキー2回で1投稿、別本文409、同時更新409、不正ページ400。
+- 投稿: 読書中→読了で旧履歴は読書中、本人最新は読了、A/B分離、同じキー2回で1投稿、別本文409、同時更新409、未知フィールド400。
 - フロント: 初回0冊から追加できる、ネタバレ非表示時DOMに本文なし、保存失敗で見本へ切り替わらない。
 
 起動中のbackendに対してプロジェクトルートで:

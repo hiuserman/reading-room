@@ -1,12 +1,14 @@
 # 構成図 — 提出用の目標と現在
-版 0.4 ／ 2026-11-17
+版 0.5 ／ 2026-12-05
 
 ## AWS公開の目標構成（未配備）
 ![AWS目標構成](diagrams/04-submission-target.jpg)
 [拡大用HTML](diagrams/04-submission-target.html) · [ダーク版](diagrams/04-submission-target-dark.jpg)
 
+図は2026-11-17時点のサービス配置を示す。図中の現在ページに関する注記は旧仕様で、現行のデータ項目は[提出用ER図](data-model.md)を参照。
+
 技術構成は維持。フロントはNext.jsの静的出力、HTTP/APIはGo＋Gin、永続化はDynamoDB。
-今回追加するのはReadingPostsとReadingRecordsのページ・状態であり、新しい実行サービスは不要。
+今回追加するのはReadingPostsとReadingRecordsの読書状態であり、新しい実行サービスは不要。
 S3は画面配信用。写真アップロード用バケット、返信、キャラのサービスは今回追加しない。
 
 ブラウザー → CloudFront → S3で画面を取得。
@@ -31,7 +33,7 @@ healthは現在Goの応答のみ。CORS未設定のため別オリジンのフ�
 
 ## 提出時のデータの流れ（設計）
 1. メンバーが本を手入力登録しShelfBooksへ保存。
-2. 本を選び、現在ページ・状態・本人のひとこと・ネタバレ指定を送る。
+2. 本を選び、状態・本人のひとこと・ネタバレ指定を送る。
 3. Goが本人と本棚参加権限を確認し、ReadingPostsの履歴とReadingRecordsの最新値を同時保存。
 4. フロントが直近投稿と全冊一覧を表示。ネタバレ本文は操作するまでDOMに出さない。
 5. 古い投稿・本を削除せず、cursorで続きを取得する。
@@ -43,7 +45,7 @@ AWS公開が提出必須か未確認。ローカルデモとインターネッ�
 
 ## 旧図
 01-initial-local、02-current-local、03-aws-targetは2026-11-05時点の資料として保存する。
-現在ページを対象外にした旧ER図やアーカイブ必須案は、今回のrequirements.md / data-model.mdで置き換える。
+現在ページを採用した旧ER図やアーカイブ必須案は、今回のrequirements.md / data-model.mdで置き換える。
 
 ## 2026-11-17 スマホUIへの対応
 AWSの配信・実行サービスと上記構成図の接続は変更不要。DynamoDB内部に再送防止用RequestDedupを追加する目標とし、ReadingPosts・ReadingRecordsと同時保存する。画面は中央430px、みんな／記録する／本の3タブ。
