@@ -109,6 +109,7 @@ func main() {
 		protected.GET("/shelves/:shelfId/books", bookHandler.ListBooks)
 		protected.DELETE("/shelves/:shelfId/books/:bookId", bookHandler.DeleteBook)
 		protected.POST("/shelves/:shelfId/posts", recordHandler.CreatePost)
+		protected.GET("/shelves/:shelfId/reading", recordHandler.ListReadingRecords)
 	}
 
 	log.Println("Ginサーバーをポート8080で起動します")

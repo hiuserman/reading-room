@@ -1,9 +1,12 @@
 package record
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +21,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
+// 投稿の作成
 func (h *Handler) CreatePost(c *gin.Context) {
 	userID := c.GetString("userID")
 	shelfID := c.Param("shelfId")
@@ -83,5 +87,61 @@ func (h *Handler) CreatePost(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{
 		"post":          post,
 		"readingRecord": readingRecord,
+	})
+}
+
+func (h *Handler) ListReadingRecords(c *gin.Context) {
+	userID := c.GetString("userID")
+	shelfID := c.Param("shelfId")
+
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"error": "ログインが必要です",
+		})
+		return
+	}
+
+	limit, err := strconv.Atoi(c.DefaultQuery("limit", "30"))
+	if err != nil || limit < 1 || limit > 30 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "limit は1〜30の整数で指定してください",
+		})
+		return
+	}
+
+	cursor := c.Query("cursor")
+	if cursor != "" {
+		id, err := uuid.Parse(cursor)
+		if err != nil || id.String() != cursor {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "cursorはUUIDで指定してください",
+			})
+			return
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+	defer cancel()
+
+	records, nextCursor, err := h.service.ListReadingForMember(ctx, shelfID, userID, cursor, int32(limit))
+
+	if err != nil {
+		switch {
+		case errors.Is(err, shelf.ErrUnauthorized):
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "ログインが必要です"})
+		case errors.Is(err, shelf.ErrForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": "この本棚には参加していません"})
+		case errors.Is(err, shelf.ErrShelfNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": "本棚が見つかりません"})
+		default:
+			log.Printf("読書状態の一覧取得に失敗: %v", err)
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "読書状態の一覧を取得できませんでした"})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":      records,
+		"nextCursor": nextCursor,
 	})
 }

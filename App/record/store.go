@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
@@ -156,4 +157,48 @@ func GetRequestDeduplicate(ctx context.Context, db *dynamodb.Client, tableName, 
 		return nil, fmt.Errorf("リクエスト重複チェックのデータ変換に失敗: %w", err)
 	}
 	return &saved, nil
+}
+
+// DBから読書状態の一覧を取得する
+func ListReadingRecords(ctx context.Context, db *dynamodb.Client, tableName, shelfID, userID, cursor string, limit int32) ([]ReadingRecord, *string, error) {
+	prefix := userID + "#"
+	input := &dynamodb.QueryInput{
+		TableName: aws.String(tableName),
+		KeyConditionExpression: aws.String(
+			"shelfId = :shelf AND begins_with(userBookId, :prefix)",
+		),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":shelf":  &types.AttributeValueMemberS{Value: shelfID},
+			":prefix": &types.AttributeValueMemberS{Value: prefix},
+		},
+		ConsistentRead: aws.Bool(true),
+		Limit:          aws.Int32(limit),
+	}
+
+	if cursor != "" {
+		input.ExclusiveStartKey = map[string]types.AttributeValue{
+			"shelfId":    &types.AttributeValueMemberS{Value: shelfID},
+			"userBookId": &types.AttributeValueMemberS{Value: prefix + cursor},
+		}
+	}
+
+	result, err := db.Query(ctx, input)
+	if err != nil {
+		return nil, nil, fmt.Errorf("読書状態の一覧取得に失敗: %w", err)
+	}
+
+	records := make([]ReadingRecord, 0, len(result.Items))
+	if err := attributevalue.UnmarshalListOfMaps(result.Items, &records); err != nil {
+		return nil, nil, fmt.Errorf("読書状態のデータ変換に失敗: %w", err)
+	}
+
+	if len(result.LastEvaluatedKey) == 0 {
+		return records, nil, nil
+	}
+	last, ok := result.LastEvaluatedKey["userBookId"].(*types.AttributeValueMemberS)
+	if !ok || !strings.HasPrefix(last.Value, prefix) {
+		return nil, nil, fmt.Errorf("読書状態の次ページのキーが不正です")
+	}
+	next := strings.TrimPrefix(last.Value, prefix)
+	return records, &next, nil
 }
