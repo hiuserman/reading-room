@@ -37,7 +37,7 @@ func GetReadingRecord(ctx context.Context, db *dynamodb.Client, tableName, shelf
 }
 
 // 読書履歴と投稿を保存する
-func SavePostAndRecord(ctx context.Context, db *dynamodb.Client, postsTable, recordsTable string, post PostItem, record ReadingRecord, expectedVersion int64) error {
+func SavePostAndRecord(ctx context.Context, db *dynamodb.Client, postsTable, recordsTable, dedupTable string, post PostItem, record ReadingRecord, dedup RequestDeduplicationItem, expectedVersion int64) error {
 	postItem, err := attributevalue.MarshalMap(post)
 	if err != nil {
 		return fmt.Errorf("投稿のデータ変換に失敗: %w", err)
@@ -45,6 +45,10 @@ func SavePostAndRecord(ctx context.Context, db *dynamodb.Client, postsTable, rec
 	recordItem, err := attributevalue.MarshalMap(record)
 	if err != nil {
 		return fmt.Errorf("読書状態のデータ変換に失敗: %w", err)
+	}
+	dedupItem, err := attributevalue.MarshalMap(dedup)
+	if err != nil {
+		return fmt.Errorf("リクエスト重複チェックのデータ変換に失敗: %w", err)
 	}
 
 	condition := "attribute_not_exists(userBookId)"
@@ -72,6 +76,11 @@ func SavePostAndRecord(ctx context.Context, db *dynamodb.Client, postsTable, rec
 				ConditionExpression:       aws.String(condition),
 				ExpressionAttributeNames:  names,
 				ExpressionAttributeValues: values,
+			}},
+			{Put: &types.Put{
+				TableName:           aws.String(dedupTable),
+				Item:                dedupItem,
+				ConditionExpression: aws.String("attribute_not_exists(scopeKey)"),
 			}},
 		},
 	})
@@ -124,4 +133,27 @@ func GetShelfBook(ctx context.Context, db *dynamodb.Client, tableName, shelfID, 
 		return nil, fmt.Errorf("本のデータ変換に失敗: %w", err)
 	}
 	return &found, nil
+}
+
+func GetRequestDeduplicate(ctx context.Context, db *dynamodb.Client, tableName, scopeKey, requestID string) (*RequestDeduplicationItem, error) {
+	result, err := db.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(tableName),
+		Key: map[string]types.AttributeValue{
+			"scopeKey":  &types.AttributeValueMemberS{Value: scopeKey},
+			"requestId": &types.AttributeValueMemberS{Value: requestID},
+		},
+		ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("リクエスト重複チェックの取得に失敗: %w", err)
+	}
+	if len(result.Item) == 0 {
+		return nil, nil
+	}
+
+	var saved RequestDeduplicationItem
+	if err := attributevalue.UnmarshalMap(result.Item, &saved); err != nil {
+		return nil, fmt.Errorf("リクエスト重複チェックのデータ変換に失敗: %w", err)
+	}
+	return &saved, nil
 }

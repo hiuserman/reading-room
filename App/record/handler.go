@@ -67,6 +67,9 @@ func (h *Handler) CreatePost(c *gin.Context) {
 		case errors.Is(err, ErrRecordConflict):
 			status = http.StatusConflict
 			message = "読書状態が更新されています"
+		case errors.Is(err, ErrIdempotencyConflict):
+			status = http.StatusConflict
+			message = "同じリクエストが既に処理されています"
 		default:
 			log.Printf("読書投稿に失敗: %v", err)
 		}

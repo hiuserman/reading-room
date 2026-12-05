@@ -40,3 +40,16 @@ type PostItem struct {
 	ContainsSpoiler bool   `json:"containsSpoiler" dynamodbav:"containsSpoiler"`
 	CreatedAt       string `json:"createdAt" dynamodbav:"createdAt"`
 }
+
+type SavePostInput struct {
+	Post          PostItem      `json:"post" dynamodbav:"post"`
+	ReadingRecord ReadingRecord `json:"readingRecord" dynamodbav:"readingRecord"`
+}
+
+type RequestDeduplicationItem struct {
+	ScopeKey    string        `json:"scopeKey" dynamodbav:"scopeKey"`
+	RequestID   string        `json:"requestId" dynamodbav:"requestId"`
+	PayloadHash string        `json:"payloadHash" dynamodbav:"payloadHash"`
+	Response    SavePostInput `json:"response" dynamodbav:"response"`
+	CreatedAt   string        `json:"createdAt" dynamodbav:"createdAt"`
+}

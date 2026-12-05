@@ -2,6 +2,8 @@ package record
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,19 +22,21 @@ type Service struct {
 	booksTable   string
 	postsTable   string
 	recordsTable string
+	dedupTable   string
 }
 
 var (
-	ErrBookNotFound   = errors.New("本が見つかりません")
-	ErrRecordConflict = errors.New("読書状態が更新されています")
-	ErrInvalidPost    = errors.New("投稿内容が不正です")
+	ErrBookNotFound        = errors.New("本が見つかりません")
+	ErrRecordConflict      = errors.New("読書状態が更新されています")
+	ErrInvalidPost         = errors.New("投稿内容が不正です")
+	ErrIdempotencyConflict = errors.New("同じリクエストが既に処理されています")
 )
 
 // Serviceのコンストラクタ
 func NewService(
 	db *dynamodb.Client,
 	shelfService *shelf.Service,
-	booksTable, postsTable, recordsTable string,
+	booksTable, postsTable, recordsTable, dedupTable string,
 ) *Service {
 	return &Service{
 		db:           db,
@@ -40,6 +44,7 @@ func NewService(
 		booksTable:   booksTable,
 		postsTable:   postsTable,
 		recordsTable: recordsTable,
+		dedupTable:   dedupTable,
 	}
 }
 
@@ -79,13 +84,27 @@ func (s *Service) CreatePost(ctx context.Context, shelfID, userID, requestID str
 		return nil, nil, err
 	}
 
-	// 投稿する本がこの本棚にあるか確認
-	found, err := GetShelfBook(ctx, s.db, s.booksTable, shelfID, input.BookID)
+	// リクエストの重複を防ぐために、リクエストIDと入力データのハッシュを保存する
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return nil, nil, fmt.Errorf("入力データの変換に失敗: %w", err)
+	}
+	hash := sha256.Sum256(payload)
+	hashString := fmt.Sprintf("%x", hash)
+
+	// 同じリクエストが既に処理されていないか確認
+	ScopeKey := shelfID + "#" + userID + "#CREATE_POST"
+
+	saved, err := GetRequestDeduplicate(ctx, s.db, s.dedupTable, ScopeKey, requestID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if found == nil {
-		return nil, nil, ErrBookNotFound
+	if saved != nil {
+		// 既に処理済みのリクエストがある場合、入力データのハッシュを比較して同じ内容か確認
+		if saved.PayloadHash != hashString {
+			return nil, nil, ErrIdempotencyConflict
+		}
+		return &saved.Response.Post, &saved.Response.ReadingRecord, nil
 	}
 
 	// この人・この本の最新状態を取得
@@ -94,6 +113,15 @@ func (s *Service) CreatePost(ctx context.Context, shelfID, userID, requestID str
 	)
 	if err != nil {
 		return nil, nil, err
+	}
+
+	// 投稿する本がこの本棚にあるか確認
+	found, err := GetShelfBook(ctx, s.db, s.booksTable, shelfID, input.BookID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if found == nil {
+		return nil, nil, ErrBookNotFound
 	}
 
 	// バージョンをDBと比較
@@ -143,11 +171,36 @@ func (s *Service) CreatePost(ctx context.Context, shelfID, userID, requestID str
 		Version:    expected + 1,
 	}
 
-	// 2件を1つのトランザクションで保存
+	dedup := RequestDeduplicationItem{
+		ScopeKey:    ScopeKey,
+		RequestID:   requestID,
+		PayloadHash: hashString,
+		Response: SavePostInput{
+			Post:          post,
+			ReadingRecord: record,
+		},
+		CreatedAt: timestamp,
+	}
+
+	// 3件を1つのトランザクションで保存
 	if err := SavePostAndRecord(
-		ctx, s.db, s.postsTable, s.recordsTable,
-		post, record, expected,
+		ctx, s.db, s.postsTable, s.recordsTable, s.dedupTable,
+		post, record, dedup, expected,
 	); err != nil {
+		if errors.Is(err, ErrRecordConflict) {
+			// 読書状態のバージョンが更新されていた場合は、リクエスト重複チェックの保存に失敗する可能性がある
+			saved, err := GetRequestDeduplicate(ctx, s.db, s.dedupTable, ScopeKey, requestID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if saved != nil {
+				// 既に処理済みのリクエストがある場合、入力データのハッシュを比較して同じ内容か確認
+				if saved.PayloadHash != hashString {
+					return nil, nil, ErrIdempotencyConflict
+				}
+				return &saved.Response.Post, &saved.Response.ReadingRecord, nil
+			}
+		}
 		return nil, nil, err
 	}
 
