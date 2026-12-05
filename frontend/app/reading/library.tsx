@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { ApiError, deleteApiEnabled, type api, type Book, type Page, type Post, type PostInput, type Profile, type ReadingRecord, type ReadingStatus, type ShelfDetail } from "../../lib/reading-api";
+import { ApiError, deleteApiEnabled, isPost, type api, type Book, type Page, type Post, type PostInput, type Profile, type ReadingRecord, type ReadingStatus, type ShelfDetail } from "../../lib/reading-api";
 import { login } from "../auth/session";
 import DeleteConfirmation from "./delete-confirmation";
 import ShareDialog from "./share-dialog";
@@ -28,6 +28,22 @@ const length = (value: string) => Array.from(value).length;
 const message = (error: unknown) => error instanceof ApiError ? error.message : "通信を完了できませんでした。時間をおいてもう一度お試しください。";
 const palette = ["#78614d", "#6d7d6a", "#646a83", "#986c56", "#9a875f"];
 const color = (id: string) => palette[Array.from(id).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % palette.length];
+const recentPostsKey = (userId: string, shelfId: string) => `tsuzuri:recent-posts:${userId}:${shelfId}`;
+const recentPosts = (items: Post[]) => Array.from(new Map(items.map(post => [post.postId, post])).values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+
+function readRecentPosts(key: string, userId: string, shelfId: string): Post[] {
+  try {
+    const value = sessionStorage.getItem(key);
+    if (!value || value.length > 24000) return [];
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return recentPosts(parsed.filter(post => isPost(post) && post.shelfId === shelfId && post.userId === userId));
+  } catch { return []; }
+}
+
+function saveRecentPosts(key: string, posts: Post[]) {
+  try { sessionStorage.setItem(key, JSON.stringify(posts)); } catch { /* Storage can be unavailable. */ }
+}
 
 function Icon({ name }: { name: Tab | "arrow" }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -130,6 +146,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
   const bookLock = useRef(false);
   const deletionToCheck = useRef<string | null>(null);
   const storageKey = `tsuzuri:draft:${profile.user_id}:${shelf.shelfId}`;
+  const postsKey = recentPostsKey(profile.user_id, shelf.shelfId);
 
   useEffect(() => {
     mounted.current = true;
@@ -158,7 +175,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       if (allBooks.some(book => book.shelfId !== shelf.shelfId) || allReading.some(record => record.shelfId !== shelf.shelfId || record.userId !== profile.user_id) || recent.items.some(post => post.shelfId !== shelf.shelfId)) throw new ApiError(502, "INVALID_RESPONSE", "本棚の情報を確認できませんでした。もう一度読み込んでください。");
       setBooks(Array.from(new Map(allBooks.map(book => [book.bookId, book])).values()));
       setRecords(allReading);
-      setPosts(Array.from(new Map(recent.items.map(post => [post.postId, post])).values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6));
+      setPosts(recentPosts(readingEnabled ? recent.items : preview ? [] : readRecentPosts(postsKey, profile.user_id, shelf.shelfId)));
       setLoaded(true);
       const deletedId = deletionToCheck.current;
       deletionToCheck.current = null;
@@ -176,7 +193,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       setError(message(err)); setErrorStatus(err instanceof ApiError ? err.status : 0);
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) { setBooks([]); setPosts([]); setRecords([]); setLoaded(false); }
     } finally { if (mounted.current && request.current === controller) { request.current = null; setLoading(false); } }
-  }, [client, profile.user_id, readingEnabled, recordEnabled, shelf.shelfId]);
+  }, [client, profile.user_id, readingEnabled, recordEnabled, preview, postsKey, shelf.shelfId]);
   useEffect(() => { void load(); return () => { request.current?.abort(); request.current = null; }; }, [load]);
 
   useEffect(() => {
@@ -228,7 +245,9 @@ export default function Library({ client, profile, shelf, preview, readingEnable
         book: { bookId: book.bookId, title: book.title, authors: book.authors, coverUrl: book.coverUrl },
         user: { userId: profile.user_id, displayName: profile.display_name },
       };
-      setPosts(previous => [post, ...previous.filter(value => value.postId !== post.postId)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6));
+      const nextPosts = recentPosts([post, ...posts]);
+      if (!preview && !readingEnabled) saveRecentPosts(postsKey, nextPosts);
+      setPosts(nextPosts);
       setRecords(previous => [...previous.filter(record => record.bookId !== result.readingRecord.bookId), result.readingRecord]);
       setDraft(previous => ({ ...previous, comment: "", spoiler: false, version: result.readingRecord.version }));
       setAttempt(null); navigate("feed"); setNotice(preview ? "見本に記録しました。再読み込みでリセットされます。" : "記録しました。共有リンクをコピーできます。");
@@ -348,7 +367,7 @@ export default function Library({ client, profile, shelf, preview, readingEnable
       <p>{shelf.members.length}人の本棚で、いま読んでいる本を共有</p>
       <button className={s.textButton} type="button" disabled={loading || posting || bookBusy} onClick={() => void load()}>更新</button>
     </div>}
-    {tab === "feed" && !readingEnabled && posts.length > 0 && <p className={s.hint}>このタブで記録した投稿です。共有リンクをコピーできます。</p>}
+    {tab === "feed" && !readingEnabled && posts.length > 0 && <p className={s.hint}>このタブで保存した直近6件です。別のタブや端末での投稿履歴は、一覧APIの公開後に表示できます。</p>}
     {notice && <p className={s.notice} role="status">{notice}</p>}
     {error && <div className={s.error} role="alert"><p>{error}</p>{errorStatus === 401 ? <button className={s.secondary} onClick={() => void login().catch(showError)}>ログインし直す</button> : errorStatus === 403 ? <button className={s.secondary} onClick={onShelves}>本棚を選び直す</button> : !loaded && <button className={s.secondary} disabled={loading} onClick={() => void load()}>もう一度読み込む</button>}</div>}
     {loading && <p className={s.loading} role="status">本棚を読み込んでいます…</p>}

@@ -50,8 +50,8 @@ export default function ReadingApp({ preview = false }: { preview?: boolean }) {
     setBusy(true); setError("");
     try {
       if (user) {
-        const prefix = `tsuzuri:draft:${user.profile.sub}:`;
-        try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key); } catch { /* Storage can be disabled. */ }
+        const prefixes = [`tsuzuri:draft:${user.profile.sub}:`, `tsuzuri:recent-posts:${user.profile.sub}:`];
+        try { for (const key of Object.keys(sessionStorage)) if (prefixes.some(prefix => key.startsWith(prefix))) sessionStorage.removeItem(key); } catch { /* Storage can be disabled. */ }
       }
       await logout();
     } catch { setError("ログアウトを完了できませんでした。もう一度お試しください。"); setBusy(false); }
