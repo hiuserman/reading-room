@@ -1,0 +1,22 @@
+flowchart TD
+  START["公開画面 /"] --> AUTH{"ログイン済み"}
+  AUTH -->|いいえ| LOGIN["Cognitoログイン"]
+  LOGIN --> PROFILE["プロフィール登録・確認"]
+  AUTH -->|はい| PROFILE
+  PROFILE --> SHELVES["本棚一覧"]
+  SHELVES --> CREATE["本棚作成"]
+  CREATE --> SHELVES
+  SHELVES --> LIB["本棚"]
+  LIB --> LOG["ログ / このタブの直近6件"]
+  LIB --> WRITE["記録"]
+  LIB --> BOOKS["本"]
+  BOOKS --> ADD["本の追加"]
+  ADD --> BOOKS
+  BOOKS --> DELETEBOOK["本の削除確認"]
+  DELETEBOOK --> BOOKS
+  WRITE --> SHARE["共有ダイアログ"]
+  SHARE --> PUBLIC["共有URL /share"]
+  LIB --> SETTINGS["本棚の設定"]
+  SETTINGS --> DELETESHELF["空の本棚を削除"]
+  DELETESHELF --> SHELVES
+  SHELVES --> JOIN["招待コード / 提供予定"]

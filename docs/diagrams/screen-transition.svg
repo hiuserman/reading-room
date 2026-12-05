@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1096.2226666666668 663.67" width="1096.2226666666668" height="663.67" style="--bg:#FFFFFF;--fg:#27272A;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="START" data-to="AUTH" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="953.7376666666667,76.90000000000003 953.7376666666667,116.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AUTH" data-to="LOGIN" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="いいえ" points="927.9259999999999,245.9583333333333 927.9259999999999,299.77000000000004 912.3151666666668,299.77000000000004 912.3151666666668,366.07000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LOGIN" data-to="PROFILE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="912.3151666666668,402.97 912.3151666666668,436.97 919.576,436.97 919.576,440.97" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AUTH" data-to="PROFILE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="はい" points="979.5493333333334,245.95833333333337 979.5493333333334,299.77000000000004 995.1601666666668,299.77000000000004 995.1601666666668,436.97 987.8993333333333,436.97 987.8993333333333,440.97" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PROFILE" data-to="SHELVES" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="953.7376666666668,477.87 953.7376666666668,493.87 604.836,493.87 604.836,509.87" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SHELVES" data-to="CREATE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="587.9643333333333,509.87 587.9643333333333,477.87" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CREATE" data-to="SHELVES" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="604.836,477.87 604.836,493.87 604.836,493.87 604.836,509.87" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SHELVES" data-to="LIB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="571.0926666666667,509.87 571.0926666666667,497.87 543.221,497.87 543.221,104.89999999999998 442.29716666666667,104.89999999999998 442.29716666666667,76.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LIB" data-to="LOG" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="430.3655,76.9 430.3655,96.9 430.3655,96.9 430.3655,116.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LIB" data-to="WRITE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="430.3655,76.9 430.3655,96.9 267.715,96.9 267.715,116.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LIB" data-to="BOOKS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="430.3655,76.9 430.3655,96.9 105.435,96.9 105.435,116.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BOOKS" data-to="ADD" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="90.435,116.9 90.435,104.9 81.06333333333333,104.9 81.06333333333333,76.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ADD" data-to="BOOKS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="114.80666666666664,76.9 114.80666666666664,104.9 105.435,104.9 105.435,116.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BOOKS" data-to="DELETEBOOK" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="95.435,153.8 95.435,181.8 83.62333333333333,181.8 83.62333333333333,193.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DELETEBOOK" data-to="BOOKS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="127.24666666666667,193.8 127.24666666666667,181.8 115.435,181.8 115.435,153.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="WRITE" data-to="SHARE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="267.715,153.8 267.71500000000003,193.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SHARE" data-to="PUBLIC" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="267.71500000000003,230.70000000000002 267.715,270.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LIB" data-to="SETTINGS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="430.3655,76.9 430.3655,96.9 752.2960000000002,96.9 752.2960000000002,366.07000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SETTINGS" data-to="DELETESHELF" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="752.296,402.97 752.296,440.97" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DELETESHELF" data-to="SHELVES" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="752.296,477.87 752.296,493.87 604.836,493.87 604.836,509.87" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="SHELVES" data-to="JOIN" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="604.836,546.77 604.836,586.77" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="AUTH" data-to="LOGIN" data-label="いいえ">
+  <rect x="885.3151666666668" y="306.77000000000004" width="53.29" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="911.9601666666667" y="321.92" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">いいえ</text>
+</g>
+<g class="edge-label" data-from="AUTH" data-to="PROFILE" data-label="はい">
+  <rect x="974.1601666666668" y="306.77000000000004" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="994.8651666666668" y="321.92" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">はい</text>
+</g>
+<g class="node" data-id="START" data-label="公開画面 /" data-shape="rectangle">
+  <rect x="900.1586666666667" y="40.00000000000003" width="107.158" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="953.7376666666667" y="58.45000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">公開画面 /</text>
+</g>
+<g class="node" data-id="AUTH" data-label="ログイン済み" data-shape="diamond">
+  <polygon points="953.7376666666667,116.90000000000003 1031.1726666666666,194.33500000000004 953.7376666666667,271.77000000000004 876.3026666666667,194.33500000000004" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="953.7376666666667" y="194.33500000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">ログイン済み</text>
+</g>
+<g class="node" data-id="LOGIN" data-label="Cognitoログイン" data-shape="rectangle">
+  <rect x="839.4701666666667" y="366.07000000000005" width="145.69" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="912.3151666666668" y="384.52000000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Cognitoログイン</text>
+</g>
+<g class="node" data-id="PROFILE" data-label="プロフィール登録・確認" data-shape="rectangle">
+  <rect x="851.2526666666668" y="440.97" width="204.96999999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="953.7376666666668" y="459.42" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">プロフィール登録・確認</text>
+</g>
+<g class="node" data-id="SHELVES" data-label="本棚一覧" data-shape="rectangle">
+  <rect x="554.221" y="509.87" width="101.22999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="604.836" y="528.32" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本棚一覧</text>
+</g>
+<g class="node" data-id="CREATE" data-label="本棚作成" data-shape="rectangle">
+  <rect x="554.221" y="440.97" width="101.22999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="604.836" y="459.42" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本棚作成</text>
+</g>
+<g class="node" data-id="LIB" data-label="本棚" data-shape="rectangle">
+  <rect x="394.5705" y="40" width="71.59" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="430.3655" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本棚</text>
+</g>
+<g class="node" data-id="LOG" data-label="ログ / このタブの直近6件" data-shape="rectangle">
+  <rect x="327.51" y="116.9" width="205.71099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="430.3655" y="135.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">ログ / このタブの直近6件</text>
+</g>
+<g class="node" data-id="WRITE" data-label="記録" data-shape="rectangle">
+  <rect x="231.92" y="116.9" width="71.59" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="267.715" y="135.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">記録</text>
+</g>
+<g class="node" data-id="BOOKS" data-label="本" data-shape="rectangle">
+  <rect x="75.435" y="116.9" width="60" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="105.435" y="135.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本</text>
+</g>
+<g class="node" data-id="ADD" data-label="本の追加" data-shape="rectangle">
+  <rect x="47.32" y="40" width="101.22999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="97.935" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本の追加</text>
+</g>
+<g class="node" data-id="DELETEBOOK" data-label="本の削除確認" data-shape="rectangle">
+  <rect x="40" y="193.8" width="130.87" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="105.435" y="212.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本の削除確認</text>
+</g>
+<g class="node" data-id="SHARE" data-label="共有ダイアログ" data-shape="rectangle">
+  <rect x="194.87" y="193.8" width="145.69" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="267.71500000000003" y="212.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">共有ダイアログ</text>
+</g>
+<g class="node" data-id="PUBLIC" data-label="共有URL /share" data-shape="rectangle">
+  <rect x="197.83399999999997" y="270.70000000000005" width="139.762" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="267.715" y="289.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">共有URL /share</text>
+</g>
+<g class="node" data-id="SETTINGS" data-label="本棚の設定" data-shape="rectangle">
+  <rect x="694.2710000000002" y="366.07000000000005" width="116.05" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="752.2960000000002" y="384.52000000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">本棚の設定</text>
+</g>
+<g class="node" data-id="DELETESHELF" data-label="空の本棚を削除" data-shape="rectangle">
+  <rect x="679.451" y="440.97" width="145.69" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="752.296" y="459.42" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">空の本棚を削除</text>
+</g>
+<g class="node" data-id="JOIN" data-label="招待コード / 提供予定" data-shape="rectangle">
+  <rect x="513.0955" y="586.77" width="183.481" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="604.836" y="605.22" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">招待コード / 提供予定</text>
+</g>
+</svg>

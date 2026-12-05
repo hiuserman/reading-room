@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1161.422 402.77500000000003" width="1161.422" height="402.77500000000003" style="--bg:#FFFFFF;--fg:#27272A;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="B" data-to="CF" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="画面 HTTPS" points="215.32999999999998,93.02499999999998 509.32500000000005,93.02499999999998 509.32500000000005,103.75 632.157,103.75" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CF" data-to="S3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="740.797,103.75000000000001 762.675,103.75000000000001 762.675,109.89999999999999 784.553,109.89999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="COG" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="ログイン OAuth" points="215.32999999999998,83.79999999999998 620.157,83.79999999999998 620.157,51 962.25,51 962.25,195.11249999999998 974.25,195.11249999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="GW" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Bearer付きAPI HTTPS" points="215.32999999999998,102.25 227.32999999999998,102.25 227.32999999999998,219.40000000000003 465.336,219.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GW" data-to="COG" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="JWT認可" points="641.4069999999999,219.40000000000003 657.4069999999999,219.40000000000003 657.4069999999999,208.675 962.25,208.675 962.25,204.33749999999998 974.25,204.33749999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GW" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="641.4069999999999,225.55 669.4069999999999,225.55 669.4069999999999,272.7 681.4069999999999,272.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L" data-to="COG" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="公開鍵で検証" points="829.3199999999999,263.47499999999997 841.3199999999999,263.47499999999997 841.3199999999999,230.675 962.25,230.675 962.25,213.5625 974.25,213.5625" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="829.3199999999999,281.925 841.3199999999999,281.925 841.3199999999999,338.175 853.3199999999999,338.175" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L" data-to="CW" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="829.3199999999999,272.7 857.3199999999999,272.7 857.3199999999999,283.425 853.7635,283.425" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="GH" data-to="ACT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="348.711,164.64999999999998 388.711,164.64999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ACT" data-to="AWS" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="OIDC" points="657.4069999999999,164.64999999999998 853.7635,164.64999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ACT" data-to="S3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="657.4069999999999,164.64999999999998 762.675,164.64999999999998 762.675,109.89999999999999 784.553,109.89999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ACT" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="657.4069999999999,164.64999999999998 669.4069999999999,164.64999999999998 669.4069999999999,272.7 681.4069999999999,272.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TF" data-to="GW" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="441.336,292.65000000000003 453.336,292.65000000000003 453.336,225.55 465.336,225.55" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TF" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="441.336,292.65000000000003 453.336,292.65000000000003 453.336,272.7 681.4069999999999,272.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TF" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="441.336,292.65000000000003 453.336,292.65000000000003 453.336,344.325 853.3199999999999,344.325" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="B" data-to="CF" data-label="画面 HTTPS">
+  <rect x="517.325" y="87.75" width="78.832" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="556.741" y="102.9" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">画面 HTTPS</text>
+</g>
+<g class="edge-label" data-from="B" data-to="COG" data-label="ログイン OAuth">
+  <rect x="858.786" y="35" width="95.46400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="906.5179999999999" y="50.15" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">ログイン OAuth</text>
+</g>
+<g class="edge-label" data-from="B" data-to="GW" data-label="Bearer付きAPI HTTPS">
+  <rect x="299.41999999999996" y="203.40000000000003" width="129.916" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="364.37799999999993" y="218.55000000000004" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Bearer付きAPI HTTPS</text>
+</g>
+<g class="edge-label" data-from="GW" data-to="COG" data-label="JWT認可">
+  <rect x="780.7439999999999" y="192.675" width="64.57600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="813.0319999999999" y="207.82500000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">JWT認可</text>
+</g>
+<g class="edge-label" data-from="L" data-to="COG" data-label="公開鍵で検証">
+  <rect x="849.3199999999999" y="214.675" width="88.93" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="893.785" y="229.82500000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">公開鍵で検証</text>
+</g>
+<g class="edge-label" data-from="ACT" data-to="AWS" data-label="OIDC">
+  <rect x="760.797" y="148.64999999999998" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="781.5020000000001" y="163.79999999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">OIDC</text>
+</g>
+<g class="node" data-id="B" data-label="利用者のブラウザー" data-shape="rectangle">
+  <rect x="40" y="74.57499999999999" width="175.32999999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="127.66499999999999" y="93.02499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">利用者のブラウザー</text>
+</g>
+<g class="node" data-id="CF" data-label="CloudFront" data-shape="rectangle">
+  <rect x="632.157" y="85.30000000000001" width="108.64" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="686.4770000000001" y="103.75000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">CloudFront</text>
+</g>
+<g class="node" data-id="S3" data-label="S3 / Next.js静的出力" data-shape="rectangle">
+  <rect x="784.553" y="91.44999999999999" width="165.697" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="867.4014999999999" y="109.89999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">S3 / Next.js静的出力</text>
+</g>
+<g class="node" data-id="COG" data-label="Cognito User Pool" data-shape="rectangle">
+  <rect x="974.25" y="185.8875" width="147.17200000000003" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1047.836" y="204.33749999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Cognito User Pool</text>
+</g>
+<g class="node" data-id="GW" data-label="API Gateway HTTP API" data-shape="rectangle">
+  <rect x="465.336" y="207.10000000000002" width="176.07099999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="553.3715" y="225.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">API Gateway HTTP API</text>
+</g>
+<g class="node" data-id="L" data-label="Lambda / Go・Gin" data-shape="rectangle">
+  <rect x="681.4069999999999" y="254.25" width="147.91299999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="755.3634999999999" y="272.7" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda / Go・Gin</text>
+</g>
+<g class="node" data-id="DB" data-label="DynamoDB / 7テーブル" data-shape="rectangle">
+  <rect x="853.3199999999999" y="325.875" width="181.999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="944.3195" y="344.325" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">DynamoDB / 7テーブル</text>
+</g>
+<g class="node" data-id="CW" data-label="CloudWatch Logs" data-shape="rectangle">
+  <rect x="853.7635" y="264.975" width="145.69" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="926.6085" y="283.425" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">CloudWatch Logs</text>
+</g>
+<g class="node" data-id="GH" data-label="GitHub main" data-shape="rectangle">
+  <rect x="239.32999999999998" y="146.2" width="109.381" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="294.02049999999997" y="164.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">GitHub main</text>
+</g>
+<g class="node" data-id="ACT" data-label="GitHub Actions / 検査・ビルド・配信" data-shape="rectangle">
+  <rect x="388.711" y="146.2" width="268.69599999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="523.059" y="164.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">GitHub Actions / 検査・ビルド・配信</text>
+</g>
+<g class="node" data-id="AWS" data-label="AWS IAM" data-shape="rectangle">
+  <rect x="853.7635" y="146.2" width="96.043" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="901.7850000000001" y="164.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">AWS IAM</text>
+</g>
+<g class="node" data-id="TF" data-label="Terraform / infra/api" data-shape="rectangle">
+  <rect x="282.308" y="274.20000000000005" width="159.02800000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="361.822" y="292.65000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Terraform / infra/api</text>
+</g>
+</svg>

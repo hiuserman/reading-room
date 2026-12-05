@@ -1,0 +1,15 @@
+flowchart TD
+  A["画面を開く"] --> B["CloudFrontから静的画面を取得"]
+  B --> C["Cognitoでログイン"]
+  C --> D["本棚を作成・選択"]
+  D --> E["本を登録・選択"]
+  E --> F["状態・ひとこと・ネタバレ指定を入力"]
+  F --> G["POST /api/shelves/{id}/posts"]
+  G --> H["Gateway JWT認可 → Go middleware"]
+  H --> I["参加・本・version・再送キーを検証"]
+  I --> J{"入力と状態"}
+  J -->|正常| K["TransactWriteItems / 投稿・最新状態・再送記録"]
+  K --> L["201と保存内容を返す"]
+  L --> M["このタブのログに最大6件表示"]
+  M --> N["共有URLを生成"]
+  J -->|不正・競合| O["400 / 403 / 404 / 409 等を表示"]

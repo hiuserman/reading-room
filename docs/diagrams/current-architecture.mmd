@@ -1,0 +1,17 @@
+flowchart LR
+  B["利用者のブラウザー"] -->|画面 HTTPS| CF["CloudFront"]
+  CF --> S3["S3 / Next.js静的出力"]
+  B -->|ログイン OAuth| COG["Cognito User Pool"]
+  B -->|Bearer付きAPI HTTPS| GW["API Gateway HTTP API"]
+  GW -->|JWT認可| COG
+  GW --> L["Lambda / Go・Gin"]
+  L -->|公開鍵で検証| COG
+  L --> DB["DynamoDB / 7テーブル"]
+  L --> CW["CloudWatch Logs"]
+  GH["GitHub main"] --> ACT["GitHub Actions / 検査・ビルド・配信"]
+  ACT -->|OIDC| AWS["AWS IAM"]
+  ACT --> S3
+  ACT --> L
+  TF["Terraform / infra/api"] --> GW
+  TF --> L
+  TF --> DB

@@ -1,108 +1,203 @@
 openapi: 3.0.3
 info:
-  title: 共同本棚の現在の試作API
-  version: 0.2.0
-  description: ローカル試作用のAPIと、Lambda用に実装した削除APIの仕様。
+  title: Tsuzuri 公開Go API
+  version: 1.0.0
+  description: GitHub main の Lambda で登録されているルート。ローカル学習用のルートとは異なる。
 servers:
-  - url: http://localhost:8080
+  - url: https://6n9n6qs6dg.execute-api.ap-northeast-1.amazonaws.com
 paths:
   /api/health:
     get:
-      summary: Go応答確認（DB疎通は確認しない）
+      summary: Go API の応答確認
       responses:
         '200':
-          description: status=ok, message=Hello, World!
-  /api/shelves/{shelfID}/books:
-    parameters:
-      - name: shelfID
-        in: path
-        required: true
-        schema:
-          type: string
+          description: status=ok と message を返す。DBの健全性は確認しない。
+  /api/me:
+    get:
+      summary: 自分のプロフィール取得
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: プロフィール }
+        '401': { description: 未認証 }
+        '404': { description: プロフィール未登録 }
     post:
-      summary: UUIDで本を登録
-      description: ShelfBooksへ保存。createdAtは固定。現コードでは空タイトルも受け入れる。
+      summary: 自分のプロフィール登録
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [display_name]
               properties:
-                title:
-                  type: string
+                display_name: { type: string }
+      responses:
+        '201': { description: 登録したプロフィール }
+        '400': { description: 入力不正 }
+        '401': { description: 未認証 }
+  /api/shelves:
+    get:
+      summary: 参加中の本棚一覧
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: items と nextCursor }
+        '401': { description: 未認証 }
+    post:
+      summary: 本棚作成と本人のオーナー登録
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '201': { description: shelfId、name、members }
+        '400': { description: 入力不正 }
+        '401': { description: 未認証 }
+        '403': { description: プロフィールが必要 }
+  /api/shelves/{shelfId}:
+    parameters:
+      - $ref: '#/components/parameters/ShelfId'
+    get:
+      summary: 参加者が本棚詳細を取得
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: shelfId、name、members }
+        '403': { description: 非参加者 }
+        '404': { description: 本棚なし }
+    delete:
+      summary: オーナーが空の本棚を削除
+      security:
+        - bearerAuth: []
+      responses:
+        '204': { description: 削除完了 }
+        '403': { description: 権限なし }
+        '404': { description: 本棚なし }
+        '409': { description: 本が残る、または本棚の状態が変化 }
+  /api/shelves/{shelfId}/books:
+    parameters:
+      - $ref: '#/components/parameters/ShelfId'
+    get:
+      summary: 参加本棚の本一覧
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: items と nextCursor }
+        '403': { description: 非参加者 }
+    post:
+      summary: 参加本棚へ手入力で本を登録
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
                 authors:
                   type: array
-                  items:
-                    type: string
+                  items: { type: string }
       responses:
-        '200':
-          description: message=Book created successfully
-        '400':
-          description: error=JSONの形式が不正です
-        '500':
-          description: error=本を保存できませんでした
-  /api/shelves/{shelfID}:
+        '201': { description: 登録した本 }
+        '400': { description: 入力不正 }
+        '403': { description: 非参加者 }
+        '409': { description: 本棚の状態が変化 }
+  /api/shelves/{shelfId}/books/{bookId}:
     parameters:
-      - $ref: '#/components/parameters/ShelfID'
+      - $ref: '#/components/parameters/ShelfId'
+      - $ref: '#/components/parameters/BookId'
     delete:
-      summary: 空の本棚を削除
-      description: 参加中のオーナー専用。本棚は削除時刻を記録して一覧と詳細から除外する。
+      summary: オーナーまたは登録者が本を削除
       security:
         - bearerAuth: []
       responses:
-        '204':
-          description: 削除完了。レスポンス本文なし。
-        '400':
-          description: 本棚IDの形式が不正
-        '401':
-          description: ログインが必要
-        '403':
-          description: 参加中のオーナーではない
-        '404':
-          description: 本棚が見つからないか削除済み
-        '409':
-          description: 本が残っている（SHELF_NOT_EMPTY）、または本棚の状態が変わった（SHELF_CHANGED）
-        '503':
-          description: 削除結果を確認できない
-  /api/shelves/{shelfID}/books/{bookID}:
+        '204': { description: 削除完了 }
+        '403': { description: 削除権限なし }
+        '404': { description: 本なし }
+        '409': { description: 状態が変化 }
+  /api/shelves/{shelfId}/posts:
     parameters:
-      - $ref: '#/components/parameters/ShelfID'
-      - name: bookID
-        in: path
+      - $ref: '#/components/parameters/ShelfId'
+    post:
+      summary: 投稿と本人の最新状態をトランザクション保存
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
         required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: 選択した本を削除
-      description: 参加中のオーナーまたは本の登録者が、対象の本を1冊削除する。
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookId, status, expectedVersion]
+              properties:
+                bookId: { type: string, format: uuid }
+                status: { type: string, enum: [reading, paused, finished] }
+                comment: { type: string, maxLength: 200 }
+                containsSpoiler: { type: boolean }
+                expectedVersion: { type: integer, minimum: 0 }
+      responses:
+        '201': { description: post と readingRecord。同じキー・本文の再送は同じ結果。 }
+        '400': { description: 入力不正 }
+        '403': { description: 非参加者 }
+        '404': { description: 本棚または本がない }
+        '409': { description: バージョン競合または同じキーの異なる本文 }
+  /api/shelves/{shelfId}/reading:
+    parameters:
+      - $ref: '#/components/parameters/ShelfId'
+    get:
+      summary: 本人の最新読書状態一覧
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
-        '204':
-          description: 削除完了。レスポンス本文なし。
-        '400':
-          description: 本棚IDまたは書籍IDの形式が不正
-        '401':
-          description: ログインが必要
-        '403':
-          description: 削除権限がない
-        '404':
-          description: 本棚または本が見つからない
-        '409':
-          description: 本または本棚の状態が変わった
-        '503':
-          description: 削除結果を確認できない
+        '200': { description: items と nextCursor }
+        '403': { description: 非参加者 }
 components:
   parameters:
-    ShelfID:
-      name: shelfID
+    ShelfId:
+      name: shelfId
       in: path
       required: true
-      schema:
-        type: string
-        format: uuid
+      schema: { type: string, format: uuid }
+    BookId:
+      name: bookId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 30, default: 30 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
   securitySchemes:
     bearerAuth:
       type: http

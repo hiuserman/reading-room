@@ -1,56 +1,21 @@
-# 共同本棚 データ設計
-版 0.5 ／ 2026-12-05 ／ 目標設計（DBの変更・移行はまだ実施しない）
+# 現行DynamoDBデータモデル
 
-![提出用ER図](diagrams/submission-er.svg)
-[Mermaidソース](diagrams/submission-er.mmd)
+[ER図](diagrams/submission-er.svg) · [Mermaidソース](diagrams/submission-er.mmd) · [要件定義](requirements.md)
 
-## テーブル
-キーはString。論理参照の整合性はGo側で検証する。ER図では複合主キーの両項目をPK表示し、各テーブルの2つ目のPK表示がDynamoDBのSKを示す（レンダラーは属性コメントを省略するため、正確なPK/SKは下表を参照）。authorsは文字列配列。
-| テーブル | PK | SK | 主な属性 |
+ER図は論理的な関連を示す。DynamoDBには外部キー制約がない。キーの正式な定義は`infra/api/*.tf`、属性はGoの各modelとstoreを参照する。複合キーの2番目がSK。
+
+| テーブル | PK | SK | 主な属性と用途 |
 | --- | --- | --- | --- |
-| Users | userId | なし | displayName |
-| Shelves | shelfId | なし | name, createdBy, createdAt |
-| ShelfMembers | shelfId | userId | role, status, joinedAt |
-| ShelfBooks | shelfId | bookId | title, authors, createdAt, addedBy, isbn13?, coverUrl? |
-| ReadingRecords | shelfId | userBookId | userId, bookId, status, updatedAt, finishedAt?, version |
-| ReadingPosts（追加） | shelfId | postKey | postId, bookId, userId, createdAt, status, comment, containsSpoiler |
-| RequestDedup（追加） | scopeKey | requestId | payloadHash, response（初回JSON）, createdAt |
+| Users | user_id | なし | display_name、created_at。Cognitoの主体に対応 |
+| Shelves | shelfId | なし | name、createdBy、createdAt、booksRevision、deletedAt。削除は時刻で管理 |
+| ShelfMembers | shelfId | userId | role、status、joinedAt。userId-shelfId-indexで参加棚を検索 |
+| ShelfBooks | shelfId | bookId | title、authors（文字列配列）、createdAt、addedBy、coverUrl（任意）。登録本 |
+| ReadingRecords | shelfId | userBookId | userId、bookId、status、updatedAt、finishedAt、version。本人と本ごとの最新値 |
+| ReadingPosts | shelfId | postKey | postId、bookId、userId、status、comment、containsSpoiler、createdAt。投稿時点の履歴 |
+| RequestDedup | scopeKey | requestId | payloadHash、response、createdAt。投稿の再送判定 |
 
-scopeKeyはshelfId#userId#CREATE_POST。requestIdはIdempotency-Key。
+`userBookId = userId#bookId`。`postKey`は固定桁のUTC日時とUUIDをつないで、棚内の投稿順に使う。`scopeKey`は棚・ユーザー・操作の組合せ、`requestId`は`Idempotency-Key`。読書状態は`reading`、`paused`、`finished`。未記録はレコードなし。ページ数や読書時間は保持しない。
 
-userBookIdは userId#bookId。本人の状態一覧をshelfIdとbegins_with(userBookId, userId#)で取得する。postKeyは固定桁UTC日時（小数秒9桁）#UUID。可変桁RFC3339Nanoをそのまま並び順キーにしない。IDに区切り文字を含めない。
-createdAtに統一する案（旧設計のaddedAtを改名）。現在コードは2023年の固定値のため、サーバー現在日時への修正が必要。既存データを無断で作り直さない。
+本の削除はShelfBooksからの削除で、過去のReadingPostsとReadingRecordsを連動削除しない。削除後に論理参照が残る可能性がある。本棚は本が残る場合に削除を拒否する。これは提出チェックの整合性確認で残る制約として扱う。
 
-## 最新状態と履歴
-reading / paused / finished = 読書中 / サボり中 / 読了。未記録はレコードなし。
-現在ページ・総ページ数・割合・読書時間は持たせない。
-ReadingRecordsは本・ユーザーごとの最新状態。ReadingPostsには投稿時点の状態をコピーし、後の更新で書き換えない。
-読了時はfinishedAtを保存し、再読中・休止中にしても最後の読了日時は残す。全冊ライブラリの「あなたは読了済み」はこれを参照する。全員の読了者一覧は後続。
-複数冊を同時に読書中にできる。本タブの初期版は本人の読了実績のみ表示する。
-
-## 投稿の保存（実装予定）
-POST /api/shelves/{shelfId}/posts で本人の投稿とReadingRecords更新をTransactWriteItemsで原子的に保存する。
-Goは認証主体とactiveな棚メンバー、対象本の存在を検証する。userIdは本文から受け取らない。
-expectedVersionで競合を検出。RequestDedupも同じトランザクションで保存し、同じIdempotency-Key・同じ本文は同じ結果を返す。異なる本文は409。提出版は自動削除なし。詳細は[backend-plan.md](backend-plan.md)。
-
-## アクセス
-- 投稿一覧: ReadingPostsをshelfIdでQuery、postKeyの降順、limit/cursorで取得。
-- 全冊: ShelfBooksのshelfIdでQuery、bookId順。初期版は全ページ取得後にフロントでタイトル・著者を検索。
-- 各人6冊の横棚は廃止。そのためのGSIは追加しない。投稿者フィルターはReadingPostsの棚Query＋フィルターとページ継続で対応。
-- 参加棚: ShelfMembersのGSI(userId, shelfId)。権限判定は元テーブルで再確認。
-- 最新状態: ReadingRecordsの棚Query＋userBookIdの本人プレフィックスで取得。現在の本一覧Scan試作は未ページ対応。
-- フィルター後0件でもcursorがあれば終端ではない。総件数を推測しない。
-
-## ネタバレ
-containsSpoiler=trueのcommentは画面で初期非表示。開く操作まで本文DOMを作らない。再度隠せる。
-これは意図しない閲覧を防ぐUIであり、権限分離や秘密情報の暗号化ではない。取得済みレスポンスには本文が含まれうる。
-投稿自体は棚メンバーのみ閲覧可能。通知・検索スニペットに本文を露出しない。
-写真、返信、リアクション用テーブルは今回は追加しない。
-
-## 既存設計との差
-旧版の現在ページ採用・unread・アーカイブ必須の説明をこの提出用設計で置き換える。
-旧 diagrams/data-model-*.mmd/svg/png、shelf-sharing-design.md は過去案として残す。現行のER図はsubmission-er。
-公開時の認証・招待の具体方式は未決定で、図は認証実装済みを意味しない。
-
-## 変更の適用
-ReadingRecordsのキー名はGo試作のuserBookIdに合わせた。TerraformでReadingRecords、ReadingPosts、RequestDedupをAWSに作成済み。投稿APIのルート登録とGo側の再送防止処理は未実装。ShelfBooksの既存キーは変更しない。
+古い`data-model-ja*`図は旧案。現行の照合対象は本書、`submission-er`、Terraform。
