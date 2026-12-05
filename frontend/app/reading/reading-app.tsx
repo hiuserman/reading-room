@@ -454,7 +454,7 @@ function ShelfHome({ client, profile, preview, busy, onLogout, onLogin }: { clie
           </button>
         </li>)}</ul>}
         <div className={s.joinAction}>
-          <button className={s.secondary} disabled={loading || saving} onClick={() => navigate("join")}>招待コードで参加</button>
+          <button className={s.secondary} type="button" disabled={loading || saving} onClick={() => navigate("join")}>招待コードで参加{!readingEnabled && <span className={s.badge}>準備中</span>}</button>
         </div>
       </>}
     </>}
