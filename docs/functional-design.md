@@ -1,6 +1,6 @@
 # 機能設計（現行main）
 
-[要件定義](requirements.md)のF番号を、実装箇所と画面に対応させる。画面遷移は[図](diagrams/screen-transition.svg)、全体処理は[図](diagrams/app-flow.svg)。
+[要件定義](requirements.md)のF番号を、実装箇所と画面に対応させる。画面遷移は[図](diagrams/screen-transition.svg)、全体処理は[図](diagrams/app-flow.svg)
 
 | 要件 | 画面・操作 | API / Go | 保存先 |
 | --- | --- | --- | --- |
@@ -13,9 +13,8 @@
 | F-07 | 記録フォーム→投稿 | `POST /api/shelves/{shelfId}/posts`、`record/handler.go`・`service.go`・`store.go` | ReadingPosts / ReadingRecords / RequestDedup |
 | F-08 | 本人の読書状態 | `GET /api/shelves/{shelfId}/reading` | ReadingRecords |
 | F-09 | ログ画面 | `frontend/app/reading/library.tsx`のsessionStorage | このタブのみ |
-| F-10 | ログ・共有画面の開閉 | `frontend/app/reading/library.tsx`、`frontend/app/share` | 画面状態 |
-| F-11 | 共有ダイアログ→共有画面 | `frontend/app/reading/share-dialog.tsx`、`frontend/lib/share-snapshot.ts`、`frontend/app/share` | URLフラグメント |
-| F-12 | ログ・記録・本の画面遷移 | `frontend/app/reading/reading-app.tsx`、`library.tsx` | 画面状態 |
+| F-10 | 投稿後の共有ダイアログ→共有画面 | `frontend/app/reading/share-dialog.tsx`、`frontend/lib/share-snapshot.ts`、`frontend/app/share` | URLフラグメント |
+| F-11 | ログ・記録・本の画面遷移、見本画面 | `frontend/app/reading/reading-app.tsx`、`library.tsx`、`frontend/app/mock` | 画面状態・見本データ |
 
 ## 主な処理
 

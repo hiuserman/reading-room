@@ -13,4 +13,4 @@
 - 読書時間と現在ページは提出版では扱わない。
 - 公開共同利用には認証・認可が必要。ローカルの架空メンバー表示とは区別する。
 
-要件は [requirements.md](requirements.md)、実装との差は [development-status.md](development-status.md) を参照。
+要件は [requirements.md](../requirements.md)、実装との差は [development-status.md](development-status.md) を参照。

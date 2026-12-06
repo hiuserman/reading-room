@@ -1,14 +1,14 @@
-> 過去案（2026-11-05）。提出用の範囲は [requirements.md](requirements.md) と [data-model.md](data-model.md) を優先してください。
+> 過去案（2026-11-05）。提出用の範囲は [requirements.md](../requirements.md) と [data-model.md](../data-model.md) を優先してください。
 
 # 個人ライブラリと本棚共有の設計案
 
-> 旧案。2026-11-05に共同本棚中心へ変更。最新の設計は [data-model.md](data-model.md) と [requirements.md](requirements.md) を参照。下記の個人ライブラリ方式は現在の実装方針に採用しない。
+> 旧案。2026-11-05に共同本棚中心へ変更。最新の設計は [data-model.md](../data-model.md) と [requirements.md](../requirements.md) を参照。下記の個人ライブラリ方式は現在の実装方針に採用しない。
 
-[2D仮想本棚のデータモデル](data-model.md)を複数ユーザー向けに拡張する案。ユーザーごとに個人ライブラリを1つ作り、共有はログイン済みの特定ユーザーに対して本棚単位で行う。
+[2D仮想本棚のデータモデル](../data-model.md)を複数ユーザー向けに拡張する案。ユーザーごとに個人ライブラリを1つ作り、共有はログイン済みの特定ユーザーに対して本棚単位で行う。
 
-![本棚共有の日本語ER図](diagrams/shelf-sharing-ja.png)
+![本棚共有の日本語ER図](../diagrams/shelf-sharing-ja.png)
 
-[拡大用SVG](diagrams/shelf-sharing-ja.svg) · [Mermaidソース](diagrams/shelf-sharing-ja.mmd)
+[拡大用SVG](../diagrams/shelf-sharing-ja.svg) · [Mermaidソース](../diagrams/shelf-sharing-ja.mmd)
 
 ## データの持ち方
 

@@ -1,5 +1,5 @@
 # スマホUIに対応するバックエンド実装計画
-2026-11-17 ／ 目標契約。Goコード・DBは未変更。現状のAPIは [api.yaml](api.yaml)。
+2026-11-17 ／ 目標契約。Goコード・DBは未変更。現状のAPIは [api.yaml](../api.yaml)。
 
 ## 方針と範囲
 Go＋Gin＋DynamoDBを維持。main.goは接続・ルート登録、handlerはHTTP、serviceは検証と業務処理、storeはDB操作に分ける。最初から汎用フレームワークや大量のinterfaceは作らない。
